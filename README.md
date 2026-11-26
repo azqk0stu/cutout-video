@@ -4,18 +4,21 @@
 
 [この版をColabで開く](https://colab.research.google.com/github/azqk0stu/cutout-video/blob/main/notebooks/campus_voice.ipynb)
 
-## 今使う手順
+## 今使う手順：Colabは5ステップ
 
-1. Colabの上から依存インストール、編集用HTMLダウンロード、元MP3アップロードを実行。
-2. 文字起こし、出演人数を指定した話者推定、候補作成を実行。TEST_SECONDS=0で全編（既定）。
-3. PCでcampus-voice-editor.htmlを開き、analysis.jsonと元MP3を読み込む。
-4. 候補の要約・選出理由を確認し、前後を試聴。字幕・話者名・範囲・動画設定を修正。
-5. 「Colab用の編集JSONを保存」でclip-edit.jsonを取得。
-6. Colabの編集JSON読み込みセルでclip-edit.jsonと任意のBGMを選択し、動画生成セルを実行。
+1. **①準備**：必要なライブラリをインストール。
+2. **②素材を選ぶ**：編集用HTMLを取得し、元MP3を選択。
+3. **③解析する**：出演人数などを設定して実行。文字起こし・話者推定・候補作成をまとめて実行し、analysis.jsonを保存。
+4. **ここでHTMLへ**：PCでHTMLを開き、analysis.jsonと元音声を読み込む。候補の要約・理由を見て試聴・修正し、clip-edit.jsonを保存。
+5. **④編集データを選ぶ → ⑤動画を作る**：Colabへclip-edit.jsonと任意BGMを選択し、MP4を生成・保存。
 
-終了前にHTMLの「作業全体を保存」でcampus-voice-session.jsonも残してください。Colabにアップロードするのはclip-edit.jsonです。analysis.jsonや作業全体のJSONは動画生成用ではありません。
+2本目はHTMLで別の範囲を編集し、Colabの④⑤だけを繰り返します。コードはフォーム表示で隠し、③の設定欄に出演人数・解析範囲・候補数・話者推定と話題分析の有無をまとめています。解析範囲0＝全編（既定）、180＝冒頭3分です。
 
-Colab内ウィジェット・HTML接続・コピー貼り付けはこの版では使用しません。旧依存の競合を再導入しないため、インストール指定だけは修正後のST6.3.0／transformers5.23.0／Hub>=1.32,<3を維持しています。実Colabでのこの組み合わせによる通し実行は未検証です。
+終了前にHTMLの「作業全体を保存」でcampus-voice-session.jsonも残してください。④で選ぶのはclip-edit.jsonです。analysis.jsonや作業全体のJSONは動画生成用ではありません。
+
+Colab内ウィジェット・HTML接続・コピー貼り付けは使用しません。インストール指定は修正後のST6.3.0／transformers5.23.0／Hub>=1.32,<3を維持しています。実Colabでのこの組み合わせによる通し実行は未検証です。
+
+開発用の分割テンプレートはnotebooks/templates/campus_voice_manual.ipynbに保持します。通常はnotebooks/campus_voice.ipynbを使用してください。`python scripts/prepare_notebook.py`でテンプレートにHTML/候補/話者コードを更新し、5ステップ版も再生成します。表現だけの再生成は `python scripts/build_manual_notebook.py`。
 
 ## 実験版について
 

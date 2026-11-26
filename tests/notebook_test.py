@@ -16,7 +16,8 @@ class NotebookTests(unittest.TestCase):
         for cell in NB['cells']:
             if cell['cell_type'] != 'code': continue
             source = ''.join(cell['source'])
-            if not source.startswith('%'): ast.parse(source)
+            source='\n'.join(line for line in source.splitlines() if not line.lstrip().startswith(('%','!')))
+            ast.parse(source)
 
     def test_portable_editor_has_no_external_module(self):
         cell = next(c for c in NB['cells'] if 'portable-editor' in c.get('metadata', {}).get('tags', []))
@@ -29,7 +30,7 @@ class NotebookTests(unittest.TestCase):
         self.assertIn('切り抜きをつくる', html)
 
     def test_render_with_and_without_bgm(self):
-        source = next(''.join(c['source']) for c in NB['cells'] if c['cell_type']=='code' and ''.join(c['source']).startswith('start,end='))
+        source = next(''.join(c['source']) for c in NB['cells'] if c['cell_type']=='code' and 'render' in c.get('metadata',{}).get('tags',[]))
         source = source.replace('(1080,1920)', '(180,320)')
         class Files:
             def download(self, name):

@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
-path = root / 'notebooks/campus_voice.ipynb'
+path = root / 'notebooks/templates/campus_voice_manual.ipynb'
 nb = json.loads(path.read_text())
 html = (root / 'web/index.html').read_text()
 css = (root / 'web/style.css').read_text()
@@ -28,3 +28,7 @@ for speaker_cell in nb['cells']:
         source = source[source.index(marker):]
         speaker_cell['source'] = ((root / 'scripts/speakers.py').read_text() + '\n' + source).splitlines(True)
 path.write_text(json.dumps(nb, ensure_ascii=False, indent=2)+'\n')
+
+# Publish the five-step presentation without changing the handoff format.
+import runpy
+runpy.run_path(str(root / "scripts/build_manual_notebook.py"))
