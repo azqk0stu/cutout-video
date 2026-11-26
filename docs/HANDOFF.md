@@ -1,6 +1,16 @@
 # Campus Voice 開発引き継ぎ
 
-更新日: 2026-11-20（日本時間）
+更新日: 2026-11-26（日本時間）
+
+## 現在の採用形式（2026-11-26）
+
+ユーザーが要約・選出理由を追加した時点の形式へ戻すよう明示。28bb66cを基準にweb/、通常版campus_voice.ipynb、prepare_notebook.py、ブラウザテストを復元。JSコピー・Colab内編集・接続方式は通常導線から除外。TEST_SECONDS=0、自動話者推定、時間帯分散候補、字幕抜粋の要約、選出理由は維持。依存指定は競合を再導入しないため、後で確認したST6.3.0/transformers5.23.0/Hub>=1.32,<3を適用（実Colabでの通し推論は未検証）。
+
+最新の使い方はREADME冒頭を参照。Colabで音声アップロード→解析→analysis.json、PCでHTMLとanalysis.jsonと元音声を読み込み編集→clip-edit.json保存→Colabへ編集JSONと任意BGMをアップロードしてMP4生成。作業全体のJSONはHTML再開用、動画生成用ではない。
+
+後続のeasy/liveコード・履歴は削除せず実験版として残す。コピー貼り付け方式の元通常版はnotebooks/experimental/campus_voice_fileless.ipynbに保存し、その版の回帰テストも当該スナップショットへ向ける。prepare_notebook.pyは実験版の自動ビルドを行わない。当時の画面のブラウザ保存再開、単体HTML、合成音声による生成、モデル検証を再実行済み。
+
+以下は過去の試行記録。今後ユーザーが明示しない限り、接続版へ再移行しない。
 
 ## 2026-11-20 HTML接続版とColab制約
 

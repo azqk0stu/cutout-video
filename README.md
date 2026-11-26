@@ -1,71 +1,26 @@
 # Campus Voice
 
-個人用ラジオ切り抜きツールの初版。静的編集画面をCloudflare Pagesへ、音声処理をGoogle Colabへ分離します。常時稼働するバックエンド・APIキー・データベースは不要です。
+個人用ラジオ切り抜きツール。**Colabで解析 → PCのHTMLで編集 → 編集JSONをColabへ戻して動画生成**する形式です。2026-11-26、要約・選出理由を追加した時点の操作形式に戻しました。
 
-## HTML接続版（2026-11-20）
+[この版をColabで開く](https://colab.research.google.com/github/azqk0stu/cutout-video/blob/main/notebooks/campus_voice.ipynb)
 
-[HTML接続版をColabで開く](https://colab.research.google.com/github/azqk0stu/cutout-video/blob/main/notebooks/campus_voice_live.ipynb)
+## 今使う手順
 
-①準備→セッション再起動→②起動で元音声を選択します。その後はColabの出力欄に表示される、従来と同じHTML編集画面だけで解析・候補選択・試聴・字幕/話者編集・動画生成・ダウンロードを操作できます。ipywidgets、外部サーバー、公開トンネル、コピー＆貼り付けは不要です。元音声はColabから短い試聴音声を取得するため再選択不要です。任意BGMも起動時に一緒に選択できます（2本の場合、元音声を番号で指定）。
+1. Colabの上から依存インストール、編集用HTMLダウンロード、元MP3アップロードを実行。
+2. 文字起こし、出演人数を指定した話者推定、候補作成を実行。TEST_SECONDS=0で全編（既定）。
+3. PCでcampus-voice-editor.htmlを開き、analysis.jsonと元MP3を読み込む。
+4. 候補の要約・選出理由を確認し、前後を試聴。字幕・話者名・範囲・動画設定を修正。
+5. 「Colab用の編集JSONを保存」でclip-edit.jsonを取得。
+6. Colabの編集JSON読み込みセルでclip-edit.jsonと任意のBGMを選択し、動画生成セルを実行。
 
-**無料Colabでは、外部Web UIからノートブックを迂回して処理する形に制限があります。** 当初の外部HTMLへの一時接続案はこの制約を確認する前の案内でした。この版はノートブック自身のHTML出力と標準register_callback/invokeFunctionを使い、別タブで開いたHTMLやCloudflareサイトからアクセスできるAPIを作りません。[Colab公式FAQ](https://research.google.com/colaboratory/faq.html)を参照してください。Cloudflareは未公開のままです。
+終了前にHTMLの「作業全体を保存」でcampus-voice-session.jsonも残してください。Colabにアップロードするのはclip-edit.jsonです。analysis.jsonや作業全体のJSONは動画生成用ではありません。
 
-切断後は作業全体を保存して①②で再起動、元音声を選び直し、保存した作業JSONをHTMLで読み込んでください。処理途中のジョブは引き継げません。完了動画はリンクからPCへ保存します。作業JSON・音声・生成物はGitへ含めません。モデル推論や動画エンコードはColab側で実行し、HTMLは操作と表示だけを行います。
+Colab内ウィジェット・HTML接続・コピー貼り付けはこの版では使用しません。旧依存の競合を再導入しないため、インストール指定だけは修正後のST6.3.0／transformers5.23.0／Hub>=1.32,<3を維持しています。実Colabでのこの組み合わせによる通し実行は未検証です。
 
-ローカルでは解析スタブを使ったHTML→標準コールバック呼び出し→候補表示→字幕修正→動画データ受信、切断表示、Pythonジョブ状態・入力検証・分割ダウンロードを検証しました。実際のColab HTML出力環境での通し操作とモデル推論は未検証です。外部サイト接続として動作確認済みと扱わないでください。従来の手動版・かんたん版は残しています。
+## 実験版について
 
-再生成は `python scripts/build_live_notebook.py`。`prepare_notebook.py`でも各版をまとめて更新します。
+後から追加したcampus_voice_easy.ipynbとcampus_voice_live.ipynbは比較・復旧用に残しています。通常は上のcampus_voice.ipynbを使用してください。ファイル選択削減版の旧状態はnotebooks/experimental/campus_voice_fileless.ipynbへ退避しました。`scripts/prepare_notebook.py`は通常版のHTML・候補・話者コードだけを更新し、実験版を自動再生成しません。
 
-以下は旧構成の記録です。最新版の方式は本節を参照してください。
-
-## 現在のおすすめ：Colabで解析・生成、前の画面で編集
-
-[かんたん版Colab](https://colab.research.google.com/github/azqk0stu/cutout-video/blob/main/notebooks/campus_voice_easy.ipynb)を起動後、次の流れで使います。
-
-1. Colabで元音声を選び、「解析する」。
-2. 「編集画面HTMLを保存」を押し、取得したcampus-voice-editor.htmlをPCのブラウザで開く。解析データは読み込み済み。
-3. 編集画面で元音声を選択し、候補を試聴。要約・理由を確認して字幕・話者名・範囲・動画サイズ・音量を編集。
-4. 編集画面の「Colabへコピー」を押し、Colabの「編集データ」欄へ貼り付けて「貼り付けた編集データを読み込む」。
-5. 「動画を作る」→「完成MP4を保存」。2本目は編集画面で別の範囲を選び、コピー・貼り付けから繰り返す。
-
-ユーザー希望により、Colab内の候補一覧・字幕編集・サイズ設定は既定画面から外しました。Cloudflare本番は引き続き未公開です。以前の静的HTML編集画面を使う構成で、有料APIや常設Colab APIは不要です。終了前は編集画面の「作業全体を保存」とColabのMP4保存を行ってください。
-
-以下のColab内編集についての記録は以前の構成です。最新の既定は上の手順を優先してください。
-
-## おすすめ：Colab内のかんたん操作画面
-
-[かんたん版をColabで開く](https://colab.research.google.com/github/azqk0stu/cutout-video/blob/main/notebooks/campus_voice_easy.ipynb)
-
-最初に「① 最初の準備」を実行し、「ランタイム → セッションを再起動」の後で「② 操作画面を開く」を実行します。その後は上から順に並ぶ3つの手順のボタンで操作します。
-
-1. **素材と解析**：元音声を選び、出演人数を指定して「解析する」。BGMは任意。全編解析が既定です。
-2. **候補と編集**：候補の要約・理由を確認して前後を試聴。開始終了秒・字幕・話者名を修正。
-3. **動画と保存**：サイズと音量を指定して「動画を作る」→「完成MP4を保存」。
-
-途中のHTML・JSONの受け渡しは不要。2本目は候補を選び直して動画を作ります。終了前に「作業を保存」で再開用JSONも保存してください。Colab切断後は①②で起動し、元音声→保存した作業の順に読み込みます。BGMは選び直してください。②を編集途中で再実行すると別の画面になるので、必ず先に作業を保存してください。
-
-有料API・常設サーバー・公開用の共有URLは使いません。Colab無料枠の制限と手動起動は残ります。実Colabのウィジェット表示・アップロード動作と実音声による新版の通し実行は未検証です。ローカルではボタンの処理、編集・保存・再開、2本目の生成手順と合成音声のMP4を検証しました。
-
-開発時：新しいUIはscripts/colab_app.py、解析はscripts/pipeline.py、動画生成はscripts/render_clip.py。`python scripts/build_easy_notebook.py` でノートブックへ埋め込みます。`python scripts/prepare_notebook.py` でも両方更新します。Pythonテストには従来の依存に加えてipywidgetsが必要です。
-
-以下は既存のHTML編集画面＋JSON方式です。引き続き利用できます。
-
-## 手間を減らした使い方（2026-11-20）
-
-最新版ノートブックでは次の流れを使えます。
-
-1. 上からインストールと編集画面の準備セルを実行。
-2. 元MP3と任意のBGMを最初にまとめてアップロード。2本選んだ場合は元音声の番号を入力。
-3. 文字起こし、話者推定、候補作成を実行。解析結果入りcampus-voice-editor.htmlと、バックアップ用analysis.jsonがダウンロードされる。
-4. HTMLをPCで開くと候補は読み込み済み。試聴にはPCの元音声を選択する（ブラウザの制限により自動選択できない）。
-5. 編集して「Colabへコピー」を押す。Colabの編集データ読み込みセルを実行し、入力欄に貼り付けてEnter。その後動画生成セルを実行。
-6. 2本目は同じHTMLで範囲を選び、コピー→編集データ読み込み→動画生成だけ繰り返す。
-
-解析結果や編集JSONを途中でファイル選択する必要はありません。コピーが拒否された場合は表示されたテキストを手動コピーしてください。従来方式はINPUT_METHODを「ファイル」に変更して利用可能です。後からBGMを追加したい場合もファイル方式でclip-edit.jsonとBGMを選べます。
-
-Colabが切断・リセットされた場合は素材を再アップロードする必要があります。作業終了前に「作業全体を保存」でJSONを残してください。解析結果入りHTMLにも字幕が含まれるので、自分のPCで保管してください。GitHubや公開用ZIPには含めません。ノートブックからの自動ダウンロードをブラウザが止めた場合は、Colabのファイル欄からHTMLをダウンロードしてください。
-
-以下の旧手順によるJSON受け渡しも引き続き使えます。
 
 ## 最初の確認（Cloudflare公開前でも可能）
 
@@ -134,27 +89,3 @@ CLIを使う場合はCloudflare認証後 `npm run deploy`（Wranglerを取得し
 候補カードに「内容の要約」と「この候補が選ばれた理由」を表示します。要約は候補内の字幕から代表的な最大2文を抜粋（最大220文字）し、時系列で並べます。生成AIによる言い換えではありません。文字起こしの誤りはそのまま残るため、必ず試聴して確認してください。選出理由には加点対象の指標と、時間帯別の確保／得点順の追加のどちらで選ばれたかを記録します。
 
 最新のHTMLと、最新版Colabの候補セルで再計算したanalysis.jsonが必要です。同じColabセッションにsegments等が残っていれば、候補セルだけの再実行で追加できます。旧JSONも読み込めますが、要約がない場合はその旨を表示します。字幕を後から編集しても、元の解析時点の要約と選出理由は自動更新しません。
-
-### Colabの依存競合・画面が出ない場合（2026-11-20修正）
-
-Colabでgradio/diffusers等が要求するhuggingface-hub>=1.32,<3と、旧指定のsentence-transformers 5.1.2が導入する旧Hubとの競合が報告されました。かんたん版はsentence-transformers 6.3.0、transformers 5.23.0、Hub>=1.32,<3へ変更。公開PyPIの依存メタデータとの整合性を確認したもので、実Colabでの全依存の解決・モデル推論は未検証です。
-
-表示用ipywidgetsは7.8.5に固定。①完了後のセッション再起動を必須として案内します。セットアップ失敗時は停止し、成功したように表示しません。②には起動メッセージ、表示ライブラリの版、表示確認ボタン、タブが見えない場合の案内を追加しました。画面の未表示と依存競合が同じ原因かはまだ確定していません。修正版をGitHubから開き直し、①→セッション再起動→②を試してください。
-
-### 表示確認だけ見えて操作できない場合
-
-ユーザーのColabで表示確認のボタンは動くが、Tabコンテナ全体が表示されない現象を確認しました。かんたん版からTabを除き、操作項目を直接VBoxの子として縦に並べました。進行状況は画面上部に表示します。ローカルではTabに依存せず素材選択・解析・動画生成のボタンが直下に存在することを確認しました。Colab実画面での修正確認は必要です。
-
-既に開いている旧画面では、次のセルで既存コントロールを直接再表示できます（再インストール不要、状態は同じものを使用）。
-
-```python
-import ipywidgets as w
-from IPython.display import display
-for item in campus_app.children:
-    if isinstance(item, w.Tab):
-        for panel in item.children:
-            for control in panel.children:
-                display(control)
-    else:
-        display(item)
-```

@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class PortableWorkflowTests(unittest.TestCase):
     def test_embedded_project_and_manual_copy_when_clipboard_denied(self):
-        nb=json.loads((ROOT/'notebooks/campus_voice.ipynb').read_text())
+        nb=json.loads((ROOT/'notebooks/experimental/campus_voice_fileless.ipynb').read_text())
         cell=next(c for c in nb['cells'] if 'portable-editor' in c.get('metadata',{}).get('tags',[]))
         tree=ast.parse(''.join(cell['source']))
         # Execute generated writer without requiring the Colab package.
