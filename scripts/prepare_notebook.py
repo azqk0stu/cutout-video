@@ -27,6 +27,12 @@ for speaker_cell in nb['cells']:
         marker = '# 話者を自動で推定します。'
         source = source[source.index(marker):]
         speaker_cell['source'] = ((root / 'scripts/speakers.py').read_text() + '\n' + source).splitlines(True)
+for transcription_cell in nb['cells']:
+    if 'transcription' in transcription_cell.get('metadata', {}).get('tags', []):
+        source = ''.join(transcription_cell['source'])
+        marker = '# 全編0、短い確認は180。'
+        source = source[source.index(marker):]
+        transcription_cell['source'] = ((root / 'scripts/transcription.py').read_text() + '\n' + source).splitlines(True)
 for render_cell in nb['cells']:
     if 'caption-renderer' in render_cell.get('metadata', {}).get('tags', []):
         source = ''.join(render_cell['source'])

@@ -10,7 +10,11 @@ def tagged(tag):return ''.join(next(c['source'] for c in cells if tag in c.get('
 def md(s):return dict(cell_type='markdown',metadata={},source=s.splitlines(True))
 def code(title,s,tags):return dict(cell_type='code',metadata={'cellView':'form','tags':tags},execution_count=None,outputs=[],source=('#@title '+title+'\n'+s).splitlines(True))
 analysis=text(6)+'\n'+tagged('speaker-diarization')+'\n'+tagged('candidate-ranking')
-settings='''TEST_SECONDS = 0 #@param [0, 180] {type:"raw"}
+settings='''MODEL_CHOICE = "auto" #@param ["auto", "large-v3", "large-v3-turbo", "medium", "small"]
+DEVICE_CHOICE = "auto" #@param ["auto", "cuda", "cpu"]
+VOCABULARY = "" #@param {type:"string"}
+REUSE_TRANSCRIPT = True #@param {type:"boolean"}
+TEST_SECONDS = 0 #@param [0, 180] {type:"raw"}
 NUM_SPEAKERS = 2 #@param {type:"integer"}
 CANDIDATE_COUNT = 10 #@param {type:"slider", min:5, max:10, step:1}
 RUN_SPEAKER_DIARIZATION = True #@param {type:"boolean"}
@@ -18,7 +22,7 @@ USE_TOPIC_ANALYSIS = True #@param {type:"boolean"}
 if TEST_SECONDS not in (0,180) or not 1 <= NUM_SPEAKERS <= 10 or not 5 <= CANDIDATE_COUNT <= 10:
     raise ValueError('解析範囲・出演人数・候補数を確認してください')
 '''
-for name in ['TEST_SECONDS','NUM_SPEAKERS','CANDIDATE_COUNT','RUN_SPEAKER_DIARIZATION','USE_TOPIC_ANALYSIS']:
+for name in ['MODEL_CHOICE','DEVICE_CHOICE','VOCABULARY','REUSE_TRANSCRIPT','TEST_SECONDS','NUM_SPEAKERS','CANDIDATE_COUNT','RUN_SPEAKER_DIARIZATION','USE_TOPIC_ANALYSIS']:
  analysis=re.sub(r'^'+name+r'\s*=.*\n','',analysis,flags=re.MULTILINE)
 nb['cells']=[
  md('# Campus Voice\n**Colabで解析 → HTMLで編集 → Colabで動画生成**\n\n上から①〜⑤の順に実行します。編集はPCで開くHTML画面で行います。最初にGPUを選ぶ場合は「ランタイム → ランタイムのタイプを変更 → T4 GPU」。無料枠の割当・処理時間は保証されません。'),
@@ -26,7 +30,7 @@ nb['cells']=[
  code('① 必要なものを準備',text(1),['setup']),
  md('## ② 素材を選ぶ\n編集用HTMLがダウンロードされます。続いて、元のラジオ音声を1本選択してください。'),
  code('② HTMLを取得して元音声を選ぶ',tagged('portable-editor')+'\n'+text(4),['portable-editor','materials']),
- md('## ③ 解析する\n**出演人数**を設定して実行。文字起こし・話者推定・候補作成をまとめて行います。解析範囲は **0＝全編／180＝冒頭3分**。完了するとanalysis.jsonがダウンロードされます。'),
+ md('## ③ 解析する\n**出演人数**と固有名詞（VOCABULARY）を設定して実行。autoはGPUならlarge-v3-turbo、CPUならsmall。精度優先ならGPUでlarge-v3を選べます。文字起こし・話者推定・候補作成をまとめて行います。解析範囲は **0＝全編／180＝冒頭3分**。完了するとanalysis.jsonがダウンロードされます。'),
  code('③ 音声から候補を作る',settings+'\n'+analysis,['analysis']),
  md('## HTMLで編集する\nここでColabからPCの編集画面へ移ります。\n\n1. ②で保存した **campus-voice-editor.html** を開く。\n2. **analysis.json** と **元MP3** を読み込む。\n3. 要約・選出理由を見て試聴し、範囲・字幕・話者名を修正。\n4. **「Colab用の編集JSONを保存」** でclip-edit.jsonを取得。\n\n再開用には「作業全体を保存」も押してください。'),
  md('## ④ 編集データを選ぶ\nHTMLで保存した **clip-edit.json** を選択。BGMを付ける場合は、BGM音声も一緒に選びます。analysis.jsonや作業全体のJSONはここでは使いません。'),

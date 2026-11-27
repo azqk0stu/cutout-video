@@ -2,6 +2,16 @@
 
 更新日: 2026-11-26（日本時間）
 
+## 2026-11-27 無料の精度改善・モデル選択
+
+ユーザーが無料運用でできる限りの精度改善を依頼。5ステップとHTML/JSON形式は維持。scripts/transcription.pyを追加し、③にMODEL_CHOICE(auto/large-v3/large-v3-turbo/medium/small)、DEVICE_CHOICE(auto/cuda/cpu)、VOCABULARY、REUSE_TRANSCRIPTを追加。autoはGPUでturbo、CPUでsmall。明示large-v3で精度重視を試せる。用語をinitial_prompt/hotwordsへ渡し、日本語・温度0・beam5・word_timestamps=True・condition_on_previous_text=Falseを使用。
+
+GPU遅延推論中のCUDA/libcublas/cuDNN/OOMを捕捉し、GPU turboやCPU smallへ再試行（ユーザーに明示、途中結果は混ぜない）。音声/ネットワーク等の無関係なエラーは隠さない。①はGPUがある場合だけnvidia-cublas-cu12とcuDNN9のwheelを入れ、③で絶対パスpreloadを試す。GPU実推論とpreloadによる復旧は未検証で、フォールバックは模擬テストで確認。
+
+checkpointは音声SHA256/設定と完了フラグを記録して原子的保存。完了済みのみ再利用し、モデル/用語/音声変更で再解析。話者や候補設定はキャッシュキーに含めない。部分再開は未実装。metadata.analysis.transcriptionへ実際のモデル/デバイス/計算精度/再利用を記録。
+
+提供された65秒音声でsmall/CPUと用語ヒントを実実行し成功。ヒントに挙げた2語の表記改善を確認したが、全編の認識誤り率やlarge-v3等の精度は未測定。添付・checkpoint・再解析テキストはリポジトリ外に保管しGitへ追加しない。新規テストは遅延GPU障害→CPU/キャッシュ再利用/音声変更による無効化/ヒントオプション/無関係エラーを検証。
+
 ## 2026-11-27 話者別の同時字幕表示
 
 ユーザーが修正版動画の時刻ずれ解消を確認し、修正版で見られた2人同時の2段字幕を通常機能にも追加するよう依頼。scripts/captions.pyを追加し、字幕時刻の境界で表示を区切り、同時に有効な異なる話者のテキストを1つのASSイベント内で改行して表示。同じ話者は同じ段へ結合、重なり終了時は1段へ戻る。表示衝突回避をlibass任せにせず明示的に構成する。話者名なしの重なりは別区間として段を分け、データを隠さない。長い字幕はさらに折り返すことがある。音響的な同時発話検出は行わない。

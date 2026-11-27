@@ -20,6 +20,28 @@ Colab内ウィジェット・HTML接続・コピー貼り付けは使用しま�
 
 開発用の分割テンプレートはnotebooks/templates/campus_voice_manual.ipynbに保持します。通常はnotebooks/campus_voice.ipynbを使用してください。`python scripts/prepare_notebook.py`でテンプレートにHTML/候補/話者コードを更新し、5ステップ版も再生成します。表現だけの再生成は `python scripts/build_manual_notebook.py`。
 
+## 無料で使える文字起こしの設定
+
+③の設定欄で次を選べます。有料API・トークンの購入は不要です。GPUはColabの無料枠で利用可能なときだけ使います。
+
+| 設定 | 内容 |
+| --- | --- |
+| MODEL_CHOICE=auto | GPUならlarge-v3-turbo、CPUならsmall。無料枠での速度と精度のバランスを優先 |
+| large-v3 | 精度優先で試すモデル。GPU推奨。認識精度の向上は音源による |
+| large-v3-turbo / medium / small | 処理時間・メモリに合わせて選択 |
+| DEVICE_CHOICE=auto | GPUを試し、GPUライブラリ不足・メモリ不足時は小さいモデルやCPUへ切替 |
+| DEVICE_CHOICE=cpu | GPUを使わず実行。大きいモデルは非常に遅い |
+| VOCABULARY | 音声に出てくる人名・学内用語・商品名を空白か読点で列挙（400文字まで） |
+| REUSE_TRANSCRIPT=True | 同じ音声・モデル・用語設定の完了済み文字起こしを再利用 |
+
+おすすめは、最初にTEST_SECONDS=180で用語とモデルを確認し、問題なければ0で全編です。GPUで最大限の認識精度を試す場合はlarge-v3を選んでください。ヒントには実際に音声へ出てくる語だけを入れます。不要な語を多く入れると、音声にない内容を出す可能性があります。
+
+単語単位の時刻推定、日本語固定、温度0、beam size 5、前の文章の誤認識を引き継ぎにくい設定を使います。GPUライブラリ不足に備え、①はGPUがある場合だけCUDA用ライブラリを準備し、③で絶対パスから読み込みます。なおGPUによる大モデル推論はこの開発環境では未検証です。失敗時は構成を表示して切り替え、途中のGPU結果をCPU結果へ混ぜません。
+
+完了済みの文字起こしと途中結果はtranscript-checkpoint.jsonへ保存します。同じセッションで③を再実行すると、音声のハッシュと設定を照合し、完了済みの結果だけ再利用します。話者数や候補数だけ変更した場合は文字起こしを再利用できます。途中結果からの厳密な再開や、ランタイム削除後の自動復旧には対応していません。再認識したい場合はREUSE_TRANSCRIPT=Falseにします。GPU修復後にCPUで得たキャッシュを置き換えたい場合もFalseにしてください。
+
+検証では提供された65秒の実音声をsmall/CPUで実行し、用語ヒントに指定した2つの語の誤表記が改善しました。全編や高精度モデルを含む客観的な認識誤り率は未測定です。重なった声・固有名詞などは最後にHTMLで試聴して直してください。音声・用語入りのユーザーデータはGitHubへ保存しません。
+
 ## 実験版について
 
 後から追加したcampus_voice_easy.ipynbとcampus_voice_live.ipynbは比較・復旧用に残しています。通常は上のcampus_voice.ipynbを使用してください。ファイル選択削減版の旧状態はnotebooks/experimental/campus_voice_fileless.ipynbへ退避しました。`scripts/prepare_notebook.py`は通常版のHTML・候補・話者コードだけを更新し、実験版を自動再生成しません。

@@ -1,6 +1,7 @@
 """Check the combined analysis honors form settings without external models."""
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -33,8 +34,14 @@ class ManualWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             def local_path(name):return Path(directory)/name
             scope['Path']=local_path
-            with patch.dict(sys.modules,{'faster_whisper':types.SimpleNamespace(WhisperModel=Model)}),patch('shutil.which',return_value=None):
-                exec(compile(source,'combined-analysis','exec'),scope)
+            scope['audio_path']=Path(directory)/'radio.mp3'
+            scope['audio_path'].write_bytes(b'fake audio')
+            with patch.dict(sys.modules,{'faster_whisper':types.SimpleNamespace(WhisperModel=Model),'ctranslate2':types.SimpleNamespace(get_cuda_device_count=lambda:0)}),patch('shutil.which',return_value=None):
+                previous=Path.cwd()
+                try:
+                    os.chdir(directory)
+                    exec(compile(source,'combined-analysis','exec'),scope)
+                finally:os.chdir(previous)
             project=json.loads((Path(directory)/'analysis.json').read_text())
             self.assertFalse(project['analysis']['speaker_diarization'])
             self.assertFalse(project['analysis']['topic_analysis'])
