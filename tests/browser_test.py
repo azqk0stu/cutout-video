@@ -70,4 +70,24 @@ class BrowserTest(unittest.TestCase):
             self.assertEqual(errors,[])
             browser.close()
 
+
+
+    def test_boundary_subtitle_does_not_change_clip_start(self):
+        with sync_playwright() as p,tempfile.TemporaryDirectory() as directory:
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            page=browser.new_page(accept_downloads=True)
+            page.goto('http://127.0.0.1:5189/')
+            data=dict(version=1,audio_name='radio.mp3',segments=[dict(start=664.7,end=665.7,text='境界の字幕'),dict(start=665.7,end=710,text='次の字幕')],candidates=[dict(start=665,end=709,title='候補')])
+            page.locator('#project').set_input_files(dict(name='analysis.json',mimeType='application/json',buffer=json.dumps(data).encode()))
+            page.get_by_role('button',name='この範囲を編集',exact=True).click()
+            self.assertEqual(page.locator('#start').input_value(),'665')
+            self.assertIn('動画内の表示：0.0–0.7秒',page.locator('#segments small').first.inner_text())
+            with page.expect_download() as event:page.locator('#download').click()
+            target=Path(directory)/'edit.json';event.value.save_as(target)
+            saved=json.loads(target.read_text())
+            self.assertEqual(saved['start'],665)
+            self.assertEqual(saved['segments'][0]['start'],664.7)
+            page.on('dialog',lambda dialog:dialog.accept())
+            browser.close()
+
 if __name__=='__main__': unittest.main()

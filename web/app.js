@@ -9,7 +9,11 @@ function renderSegments(){
   for(const s of project.segments){
     if(s.end<=+$('start').value||s.start>=+$('end').value)continue;
     const box=document.createElement('div');box.className='segment';
-    const time=document.createElement('small');time.textContent=`${s.start.toFixed(1)}–${s.end.toFixed(1)}秒`;
+    const clipStart=+$('start').value,clipEnd=+$('end').value;
+    const visibleStart=Math.max(s.start,clipStart),visibleEnd=Math.min(s.end,clipEnd);
+    const time=document.createElement('small');
+    time.textContent=`元音声の字幕区間：${s.start.toFixed(1)}–${s.end.toFixed(1)}秒 ／ 動画内の表示：${(visibleStart-clipStart).toFixed(1)}–${(visibleEnd-clipStart).toFixed(1)}秒`;
+    if(visibleStart!==s.start||visibleEnd!==s.end)time.textContent+='（切り抜き境界で字幕を切り詰めます）';
     const speaker=document.createElement('input');speaker.placeholder='話者名（任意）';speaker.setAttribute('aria-label','話者名');speaker.value=s.speaker||'';
     speaker.oninput=()=>{s.speaker=speaker.value;changed()};
     const text=document.createElement('textarea');text.setAttribute('aria-label',`${s.start.toFixed(1)}秒の字幕`);text.value=s.text;
@@ -71,7 +75,7 @@ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.return
 
 function updateDuration(){
   const duration=+$('end').value-+$('start').value;
-  $('duration').textContent=Number.isFinite(duration)&&duration>0 ? `${duration.toFixed(1)}秒${duration<30||duration>60?' · おすすめは30〜60秒です':''}` : '開始・終了を確認してください';
+  $('duration').textContent=Number.isFinite(duration)&&duration>0 ? `切り抜き範囲：元音声の${(+$('start').value).toFixed(1)}〜${(+$('end').value).toFixed(1)}秒 ／ ${duration.toFixed(1)}秒${duration<30||duration>60?' · おすすめは30〜60秒です':''}` : '開始・終了を確認してください';
 }
 function renderCandidates(){
   const root=$('candidates');root.replaceChildren();
@@ -100,7 +104,7 @@ function renderCandidates(){
     card.append(heading,detail,summary,reason,edit,preview);root.append(card);
   }
 }
-function clock(value){return `${Math.floor(value/60)}:${Math.floor(value%60).toString().padStart(2,'0')}`}
+function clock(value){const ticks=Math.round(value*10);return `${Math.floor(ticks/600)}:${((ticks%600)/10).toFixed(1).padStart(4,'0')}`}
 $('search').oninput=renderCandidates;$('sort').onchange=renderCandidates;
 $('useStart').onclick=()=>{if(Number.isFinite($('audio').duration)){range(Number($('audio').currentTime.toFixed(1)),+$('end').value);changed()}else status('元音声を先に選択してください')};
 $('useEnd').onclick=()=>{if(Number.isFinite($('audio').duration)){range(+$('start').value,Number($('audio').currentTime.toFixed(1)));changed()}else status('元音声を先に選択してください')};

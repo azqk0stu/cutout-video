@@ -49,4 +49,27 @@ class NotebookTests(unittest.TestCase):
                     self.assertIn(r'日本語\N字幕テスト',Path('captions.ass').read_text())
             finally: os.chdir(previous)
 
+    def test_late_clip_mp3_seek_and_subtitle_origin(self):
+        import numpy as np
+        source=next(''.join(c['source']) for c in NB['cells'] if 'render' in c.get('metadata',{}).get('tags',[]))
+        source=source.replace('(1080,1920)','(180,320)')
+        class Files:
+            def download(self,name):pass
+        previous=Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(directory)
+                # Known event at 665.5s, then cut from exactly 665s.
+                subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=frequency=440:sample_rate=8000:duration=2','-af','adelay=665500','input.wav'],check=True)
+                subprocess.run(['ffmpeg','-v','error','-i','input.wav','-q:a','5','input.mp3'],check=True)
+                edit=dict(start=665,end=667,format='vertical',bgm_volume=.12,segments=[dict(start=664.7,end=665.7,text='境界字幕')])
+                scope=dict(Path=Path,math=math,subprocess=subprocess,files=Files(),audio_path=Path('input.mp3'),bgm=None,edit=edit)
+                exec(compile(source,'render-late-clip','exec'),scope)
+                decoded=subprocess.run(['ffmpeg','-v','error','-i','clip.mp4','-vn','-ar','8000','-ac','1','-f','f32le','-'],capture_output=True,check=True).stdout
+                samples=np.frombuffer(decoded,dtype=np.float32)
+                self.assertLess(float(np.sqrt(np.mean(samples[800:2400]**2))),.01)
+                self.assertGreater(float(np.sqrt(np.mean(samples[5600:7200]**2))),.02)
+                self.assertIn('0:00:00.00,0:00:00.70',Path('captions.ass').read_text())
+            finally:os.chdir(previous)
+
 if __name__=='__main__': unittest.main()
