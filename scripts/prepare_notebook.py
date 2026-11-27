@@ -35,9 +35,12 @@ for transcription_cell in nb['cells']:
         transcription_cell['source'] = ((root / 'scripts/transcription.py').read_text() + '\n' + source).splitlines(True)
 for render_cell in nb['cells']:
     if 'caption-renderer' in render_cell.get('metadata', {}).get('tags', []):
-        source = ''.join(render_cell['source'])
-        source = source[source.index('start,end='):]
-        render_cell['source'] = ((root / 'scripts/captions.py').read_text() + '\n' + source).splitlines(True)
+        modules = []
+        for module in ['captions', 'radio_layout', 'render_clip']:
+            code = (root / 'scripts' / (module + '.py')).read_text()
+            modules.append('\n'.join(line for line in code.splitlines() if not line.startswith('from scripts.')))
+        run = "output_path = render_clip(audio_path, edit, bgm)\nfiles.download(str(output_path))\n"
+        render_cell['source'] = ('\n\n'.join(modules) + '\n' + run).splitlines(True)
 path.write_text(json.dumps(nb, ensure_ascii=False, indent=2)+'\n')
 
 # Publish the five-step presentation without changing the handoff format.

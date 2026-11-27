@@ -2,6 +2,16 @@
 
 更新日: 2026-11-26（日本時間）
 
+## 2026-11-27 参考図によるラジオカードの追加
+
+ユーザーが縦型参考図を添付し、#872D7Fを軸に同系色、最終的に「明るい薄紫の背景」を指定。scripts/radio_layout.pyで静的背景PNG（Pillow）と動的ASS吹き出しを生成する。番組タイトル、左右の人物シルエット/名前、段違いに重ねた字幕吹き出し、下部の番組名/日程/切り抜き時間。説明図の点線・番号は含めない。2話者の重なりは既存caption_groupsの時間スライスを使用して両吹き出しを表示。字幕の文字量に合わせ折り返し/縮小、収まらない場合は明示エラー。1:1/16:9は字幕を左右配置に調整。
+
+HTML書き出し欄にデザイン、番組名、放送日、左右の話者、縦型配置見本を追加。selection.layoutにpreset/program_name/episode_date/speaker_orderを保持しsession保存再開にも対応。旧JSONでlayout未指定ならsimpleを維持、新HTMLではradio-purpleを既定選択。カードは2人用で3人以上は誤って隠さずエラー。人物写真は未対応で汎用シルエット。
+
+通常版⑤はrender_clip.py/ captions.py/ radio_layout.pyを一緒に埋め込むようにし、rendererの二重実装を廃止。Pillowは①へ追加。実験版ビルダーも将来の再生成に備えモジュールを含めるが通常導線は手動5ステップ版のまま。
+
+検証は3形式の背景・同時字幕・話者制約・可読性コントラスト・設定のブラウザ保存再開・旧字幕生成。縦型1080x1920の5秒合成動画を生成し、重なりフレームを目視確認。見本PNG/無音MP4は/workspace/layout-preview、ユーザー用HTMLは/workspace/campus-voice-editor.htmlに出力。見本は合成データであり実ラジオ音源を含めない。実Colabでの新版レイアウト生成は未確認。
+
 ## 2026-11-27 無料の精度改善・モデル選択
 
 ユーザーが無料運用でできる限りの精度改善を依頼。5ステップとHTML/JSON形式は維持。scripts/transcription.pyを追加し、③にMODEL_CHOICE(auto/large-v3/large-v3-turbo/medium/small)、DEVICE_CHOICE(auto/cuda/cpu)、VOCABULARY、REUSE_TRANSCRIPTを追加。autoはGPUでturbo、CPUでsmall。明示large-v3で精度重視を試せる。用語をinitial_prompt/hotwordsへ渡し、日本語・温度0・beam5・word_timestamps=True・condition_on_previous_text=Falseを使用。

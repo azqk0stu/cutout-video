@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 NB = json.loads((ROOT / 'notebooks/campus_voice.ipynb').read_text())
@@ -35,6 +36,8 @@ class NotebookTests(unittest.TestCase):
         class Files:
             def download(self, name):
                 assert Path(name).stat().st_size > 0
+                shutil.copy2(name,'clip.mp4')
+                shutil.copy2(Path(name).parent/'captions.ass','captions.ass')
         previous = Path.cwd()
         with tempfile.TemporaryDirectory() as directory:
             try:
@@ -54,7 +57,9 @@ class NotebookTests(unittest.TestCase):
         source=next(''.join(c['source']) for c in NB['cells'] if 'render' in c.get('metadata',{}).get('tags',[]))
         source=source.replace('(1080,1920)','(180,320)')
         class Files:
-            def download(self,name):pass
+            def download(self,name):
+                shutil.copy2(name,'clip.mp4')
+                shutil.copy2(Path(name).parent/'captions.ass','captions.ass')
         previous=Path.cwd()
         with tempfile.TemporaryDirectory() as directory:
             try:

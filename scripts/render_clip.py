@@ -1,5 +1,6 @@
 """Shared FFmpeg renderer for the button-based Colab interface."""
 from scripts.captions import build_caption_events
+from scripts.radio_layout import draw_radio_background, radio_caption_events, radio_speakers
 import math
 import subprocess
 import tempfile
@@ -30,9 +31,18 @@ def render_clip(audio_path, edit, bgm=None):
     [Events]
     Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     """
-    lines=build_caption_events(edit['segments'],start,end)
+    preset=edit.get('layout',{}).get('preset','simple')
+    if preset not in ('simple','radio-purple'):raise ValueError('レイアウトの指定が不正です')
+    if preset=='radio-purple':
+        roster=radio_speakers(edit)
+        draw_radio_background(edit,w,h,work/'background.png',roster)
+        lines=radio_caption_events(edit,w,h,roster)
+    else:
+        lines=build_caption_events(edit['segments'],start,end)
     (work / 'captions.ass').write_text(header+'\n'.join(lines),encoding='utf-8')
     cmd=['ffmpeg','-y','-f','lavfi','-i',f'color=c=0x173e35:s={w}x{h}:r=30:d={duration}', '-ss',str(start),'-t',str(duration),'-i',str(audio_path)]
+    if preset=='radio-purple':
+        cmd=['ffmpeg','-y','-loop','1','-framerate','30','-i','background.png','-ss',str(start),'-t',str(duration),'-i',str(audio_path)]
     if bgm:
         volume=float(edit.get('bgm_volume',0.12)); assert 0<=volume<=1
         cmd+=['-stream_loop','-1','-i',bgm,'-filter_complex',f'[2:a]volume={volume},afade=t=in:d=1,afade=t=out:st={max(0,duration-1)}:d=1[bg];[1:a][bg]amix=inputs=2:duration=first:normalize=0[a]','-map','0:v','-map','[a]']

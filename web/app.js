@@ -15,9 +15,9 @@ function renderSegments(){
     time.textContent=`元音声の字幕区間：${s.start.toFixed(1)}–${s.end.toFixed(1)}秒 ／ 動画内の表示：${(visibleStart-clipStart).toFixed(1)}–${(visibleEnd-clipStart).toFixed(1)}秒`;
     if(visibleStart!==s.start||visibleEnd!==s.end)time.textContent+='（切り抜き境界で字幕を切り詰めます）';
     const speaker=document.createElement('input');speaker.placeholder='話者名（任意）';speaker.setAttribute('aria-label','話者名');speaker.value=s.speaker||'';
-    speaker.oninput=()=>{s.speaker=speaker.value;changed()};
+    speaker.oninput=()=>{s.speaker=speaker.value;changed()};speaker.onchange=()=>{renderLayoutSpeakers();renderVideoPreview()};
     const text=document.createElement('textarea');text.setAttribute('aria-label',`${s.start.toFixed(1)}秒の字幕`);text.value=s.text;
-    text.oninput=()=>{s.text=text.value;changed()};box.append(time,speaker,text);root.append(box);
+    text.oninput=()=>{s.text=text.value;changed();renderVideoPreview()};box.append(time,speaker,text);root.append(box);
   }
 }
 function loadProject(p,selection){
@@ -25,6 +25,9 @@ function loadProject(p,selection){
   renderCandidates();renderSpeakers();
   const c=selection||project.candidates[0]||{start:project.segments[0].start,end:Math.min(project.segments.at(-1).end,project.segments[0].start+60)};
   range(c.start,c.end);$('title').value=c.title||'';$('volume').value=c.bgm_volume??0.12;$('format').value=c.format||'vertical';
+  const layout=c.layout||{};
+  $('videoLayout').value=layout.preset||'radio-purple';$('programName').value=layout.program_name||'';$('episodeDate').value=layout.episode_date||'';
+  renderLayoutSpeakers(layout.speaker_order);renderVideoPreview();
   dirty=false;$('saveState').textContent='読み込み済み';
   $('analysisInfo').textContent=project.analysis?.test_seconds ? `冒頭${project.analysis.test_seconds}秒の解析です。全編ではありません。` : (project.analysis?.test_seconds===0 ? '全編を解析したデータです。' : '解析範囲は不明です。');
 }
@@ -48,7 +51,7 @@ $('audioFile').onchange=e=>{
   url=URL.createObjectURL(file);$('audio').src=url;status('音声を読み込みました。候補の前後を確認してください。');
 };
 for(const id of ['start','end'])$(id).onchange=()=>{renderSegments();updateDuration();changed()};
-for(const id of ['title','volume','format'])$(id).oninput=changed;
+for(const id of ['title','volume','format','videoLayout','programName','episodeDate','speakerA','speakerB'])$(id).oninput=()=>{changed();renderVideoPreview()};
 async function listen(context=false){
   try{
     const start=+$('start').value,end=+$('end').value;
@@ -61,7 +64,7 @@ async function listen(context=false){
 }
 $('listen').onclick=()=>listen();$('context').onclick=()=>listen(true);
 $('audio').ontimeupdate=()=>{if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
-function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;return edit}
+function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean)};if(edit.layout.preset==='radio-purple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
 function download(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('download').onclick=()=>{try{download(selection(),'clip-edit.json');status('Colab用の編集JSONを保存しました。再編集用には「作業全体を保存」も使ってください。')}catch(e){status(e.message)}};
 $('saveSession').onclick=()=>{try{download({kind:'campus-voice-session',version:1,project,selection:selection()},'campus-voice-session.json');dirty=false;$('saveState').textContent='作業を保存しました';status('作業全体を保存しました。次回はこのJSONと元音声を読み込むと再開できます。')}catch(e){status(e.message)}};
@@ -74,6 +77,7 @@ $('clear').onclick=()=>{
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 
 function updateDuration(){
+  renderVideoPreview();
   const duration=+$('end').value-+$('start').value;
   $('duration').textContent=Number.isFinite(duration)&&duration>0 ? `切り抜き範囲：元音声の${(+$('start').value).toFixed(1)}〜${(+$('end').value).toFixed(1)}秒 ／ ${duration.toFixed(1)}秒${duration<30||duration>60?' · おすすめは30〜60秒です':''}` : '開始・終了を確認してください';
 }
@@ -98,7 +102,7 @@ function renderCandidates(){
       const item=document.createElement('li');item.textContent=text;list.append(item);
     }
     reason.append(list);
-    const select=()=>{range(c.start,c.end);$('title').value=c.title||'';changed()};
+    const select=()=>{range(c.start,c.end);$('title').value=c.title||'';renderVideoPreview();changed()};
     const edit=document.createElement('button');edit.textContent='この範囲を編集';edit.onclick=()=>{select();$('title').focus()};
     const preview=document.createElement('button');preview.className='secondary';preview.textContent='前後を試聴';preview.onclick=()=>{select();listen(true)};
     card.append(heading,detail,summary,reason,edit,preview);root.append(card);
@@ -117,7 +121,32 @@ function renderSpeakers(){
     const label=document.createElement('label');label.textContent=`${name} の名前`;
     const input=document.createElement('input');input.value=name;input.setAttribute('aria-label',`${name}の名前`);
     const button=document.createElement('button');button.textContent='この話者をまとめて変更';button.className='secondary';
-    button.onclick=()=>{const next=input.value.trim();if(!next){status('名前を入力してください');return}for(const s of project.segments){if(s.speaker===name)s.speaker=next}changed();renderSegments();renderSpeakers()};
+    button.onclick=()=>{const next=input.value.trim();if(!next){status('名前を入力してください');return}for(const s of project.segments){if(s.speaker===name)s.speaker=next}changed();renderSegments();renderSpeakers();renderLayoutSpeakers();renderVideoPreview()};
     label.append(input,button);root.append(label);
   }
+}
+
+function renderLayoutSpeakers(preferred){
+  const names=[...new Set(project.segments.map(s=>s.speaker||'話者'))];
+  const previous=preferred||[$('speakerA').value,$('speakerB').value];
+  const assigned=[];
+  for(const [i,id] of ['speakerA','speakerB'].entries()){
+    $(id).replaceChildren();
+    const empty=document.createElement('option');empty.value='';empty.textContent='未指定';$(id).append(empty);
+    for(const name of names){const option=document.createElement('option');option.value=name;option.textContent=name;$(id).append(option)}
+    const chosen=names.includes(previous[i])&&!assigned.includes(previous[i])?previous[i]:(names.find(name=>!assigned.includes(name))||'');
+    $(id).value=chosen;assigned.push(chosen);
+  }
+}
+function renderVideoPreview(){
+  if(!project)return;
+  const radio=$('videoLayout').value==='radio-purple';$('videoPreview').hidden=!radio;$('previewNote').hidden=!radio;
+  $('previewNote').textContent=$('format').value==='vertical'?'縦型の配置見本です。字幕の折り返しは動画生成時に文字数に合わせて調整します。':'縦型の配置見本です。正方形・横型では字幕を左右に並べる配置になります。';
+  $('pvTitle').textContent=$('title').value||'ラジオ切り抜き';
+  const selected=project.segments.filter(s=>s.end>+$('start').value&&s.start<+$('end').value);
+  for(const [i,id] of ['speakerA','speakerB'].entries()){
+    const name=$(id).value;$('pvName'+(i?'B':'A')).textContent=name||'—';
+    $('pvText'+(i?'B':'A')).textContent=selected.find(s=>(s.speaker||'話者')===name)?.text||'ここに字幕が表示されます';
+  }
+  $('pvProgram').textContent=$('programName').value||'Campus Voice';$('pvDate').textContent=$('episodeDate').value||'日程未設定';$('pvRange').textContent=`${clock(+$('start').value)}〜${clock(+$('end').value)}`;
 }
