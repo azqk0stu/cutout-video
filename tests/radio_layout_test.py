@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from PIL import Image
-from scripts.radio_layout import draw_radio_background,radio_caption_events,radio_speakers,RADIO_COLORS,fit_text,font_path
+from scripts.radio_layout import draw_radio_background,radio_caption_events,radio_speakers,RADIO_COLORS,fit_text,font_path,radio_geometry
 
 class RadioLayoutTests(unittest.TestCase):
     def edit(self):
@@ -42,3 +42,16 @@ class RadioLayoutTests(unittest.TestCase):
         for front,back in [('text','fill_a'),('text','fill_b'),('ink','background')]:
             a,b=sorted([luminance(RADIO_COLORS[front]),luminance(RADIO_COLORS[back])])
             self.assertGreater((b+.05)/(a+.05),4.5)
+
+    def test_cards_and_tails_do_not_overlap(self):
+        for width,height in [(1080,1920),(1080,1080),(1920,1080)]:
+            geometry=radio_geometry(width,height)
+            a,b=geometry['boxes']
+            self.assertTrue(a[2]<b[0] or b[2]<a[0] or a[3]<b[1] or b[3]<a[1])
+            for box,text in zip(geometry['boxes'],geometry['texts']):
+                self.assertGreater((box[2]-box[0])*width/((box[3]-box[1])*height),2.5)
+                self.assertTrue(box[0]<text[0]<text[2]<box[2])
+                self.assertTrue(box[1]<text[1]<text[3]<box[3])
+            # Tails and outlines keep clear of portraits, other cards and footer.
+            self.assertGreater(a[1]-.025,geometry['names'][0][3]+.02)
+            self.assertLess(b[3]+.025,geometry['footer'][1]-.02)
