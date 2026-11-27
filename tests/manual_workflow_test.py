@@ -17,9 +17,11 @@ class ManualWorkflowTests(unittest.TestCase):
         self.assertEqual(len(codes),5)
         source=''.join(next(c['source'] for c in codes if 'analysis' in c['metadata']['tags']))
         source=source.replace('RUN_SPEAKER_DIARIZATION = True','RUN_SPEAKER_DIARIZATION = False').replace('USE_TOPIC_ANALYSIS = True','USE_TOPIC_ANALYSIS = False').replace('CANDIDATE_COUNT = 10','CANDIDATE_COUNT = 5')
+        options_used=[]
         class Model:
             def __init__(self,*args,**kwargs):pass
             def transcribe(self,*args,**kwargs):
+                options_used.append(kwargs)
                 return [types.SimpleNamespace(start=i*5,end=i*5+4,text='会話です。') for i in range(12)],None
         class Files:
             def __init__(self):self.downloads=[]
@@ -40,3 +42,4 @@ class ManualWorkflowTests(unittest.TestCase):
             self.assertLessEqual(len(project['candidates']),5)
             self.assertTrue(project['candidates'][0]['summary'])
             self.assertIn('analysis.json',files.downloads)
+            self.assertTrue(options_used[0]['word_timestamps'])
