@@ -27,6 +27,11 @@ for speaker_cell in nb['cells']:
         marker = '# 話者を自動で推定します。'
         source = source[source.index(marker):]
         speaker_cell['source'] = ((root / 'scripts/speakers.py').read_text() + '\n' + source).splitlines(True)
+for render_cell in nb['cells']:
+    if 'caption-renderer' in render_cell.get('metadata', {}).get('tags', []):
+        source = ''.join(render_cell['source'])
+        source = source[source.index('start,end='):]
+        render_cell['source'] = ((root / 'scripts/captions.py').read_text() + '\n' + source).splitlines(True)
 path.write_text(json.dumps(nb, ensure_ascii=False, indent=2)+'\n')
 
 # Publish the five-step presentation without changing the handoff format.

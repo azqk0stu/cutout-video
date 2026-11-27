@@ -1,4 +1,5 @@
 """Shared FFmpeg renderer for the button-based Colab interface."""
+from scripts.captions import build_caption_events
 import math
 import subprocess
 import tempfile
@@ -29,12 +30,7 @@ def render_clip(audio_path, edit, bgm=None):
     [Events]
     Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     """
-    lines=[]
-    for s in edit['segments']:
-        a=max(start,float(s['start'])); b=min(end,float(s['end']))
-        if b<=a: continue
-        text=(str(s.get('speaker',''))+'：' if s.get('speaker') else '')+str(s['text'])
-        lines.append(f'Dialogue: 0,{stamp(a-start)},{stamp(b-start)},Default,,0,0,0,,{safe_text(text)}')
+    lines=build_caption_events(edit['segments'],start,end)
     (work / 'captions.ass').write_text(header+'\n'.join(lines),encoding='utf-8')
     cmd=['ffmpeg','-y','-f','lavfi','-i',f'color=c=0x173e35:s={w}x{h}:r=30:d={duration}', '-ss',str(start),'-t',str(duration),'-i',str(audio_path)]
     if bgm:
