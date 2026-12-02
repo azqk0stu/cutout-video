@@ -15,8 +15,27 @@ def labels_to_segments(segments, labels):
     return result
 
 
-def diarize_segments(audio_path, segments, num_speakers=2):
-    """Cluster per-segment embeddings. Requires the expected speaker count.
+def cluster_speakers(embeddings, num_speakers=0):
+    """0 means unknown: estimate clusters with a cosine-distance threshold.
+
+    Threshold .35 is a heuristic, not a calibrated speaker-count guarantee.
+    """
+    from sklearn.cluster import AgglomerativeClustering
+    if len(embeddings) == 1:
+        return [0]
+    options = dict(metric='cosine', linkage='average')
+    if num_speakers:
+        options['n_clusters'] = num_speakers
+    else:
+        options.update(n_clusters=None, distance_threshold=.35)
+    labels = AgglomerativeClustering(**options).fit_predict(embeddings)
+    if not num_speakers and len(set(labels)) > 10:
+        labels = AgglomerativeClustering(n_clusters=10, **dict(metric='cosine', linkage='average')).fit_predict(embeddings)
+    return labels.tolist()
+
+
+def diarize_segments(audio_path, segments, num_speakers=0):
+    """Cluster per-segment embeddings. 0 estimates an unknown speaker count.
 
     Uses at most 6 seconds of each utterance to bound model memory use. Short
     utterances and speaker changes within one subtitle are inherently uncertain.
@@ -27,10 +46,10 @@ def diarize_segments(audio_path, segments, num_speakers=2):
     import numpy as np
     import torch
     from transformers import AutoFeatureExtractor, AutoModelForAudioXVector
-    from sklearn.cluster import AgglomerativeClustering
-
-    if not isinstance(num_speakers, int) or not 1 <= num_speakers <= 10:
-        raise ValueError('話者数は1〜10の整数にしてください')
+    if not isinstance(num_speakers, int) or not 0 <= num_speakers <= 10:
+        raise ValueError('話者数は0（不明）または1〜10の整数にしてください')
+    if not segments:
+        raise ValueError('話者解析する字幕がありません')
     if len(segments) < num_speakers:
         raise ValueError('字幕数より話者数が多いため、話者数を減らしてください')
     if num_speakers == 1:
@@ -63,8 +82,9 @@ def diarize_segments(audio_path, segments, num_speakers=2):
                     print(f'話者解析: {i+1}/{len(segments)}字幕')
         finally:
             del audio
-    labels = AgglomerativeClustering(n_clusters=num_speakers, metric='cosine', linkage='average').fit_predict(np.stack(embeddings))
+    labels = cluster_speakers(np.stack(embeddings), num_speakers)
+    print(f'話者数: {len(set(labels))}人（' + ('自動推定' if num_speakers == 0 else '人数指定') + '）。試聴して確認してください。')
     del speaker_model
     if device == 'cuda':
         torch.cuda.empty_cache()
-    return labels_to_segments(segments, labels.tolist())
+    return labels_to_segments(segments, labels)

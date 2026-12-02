@@ -12,3 +12,12 @@ class SpeakerTests(unittest.TestCase):
         self.assertEqual([s['speaker'] for s in result],['話者1','話者2','話者1','話者2'])
         self.assertEqual(segments[0]['speaker'],'')
         with self.assertRaises(ValueError):module.labels_to_segments(segments,[1])
+
+    def test_unknown_count_clusters_similar_voices(self):
+        labels=module.cluster_speakers([[1.,0.],[.99,.01],[0.,1.],[.01,.99]],0)
+        self.assertEqual(labels[0],labels[1])
+        self.assertEqual(labels[2],labels[3])
+        self.assertNotEqual(labels[0],labels[2])
+        self.assertEqual(module.cluster_speakers([[1.,0.]],0),[0])
+        self.assertEqual(len(set(module.cluster_speakers([[1.,0.],[.99,.01]],0))),1)
+        self.assertEqual(len(set(module.cluster_speakers([[1.,0.],[0.,1.]],1))),1)
