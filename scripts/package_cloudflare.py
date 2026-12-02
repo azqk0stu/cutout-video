@@ -6,4 +6,6 @@ output = root.parent / 'campus-voice-cloudflare.zip'
 with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
     for name in ['index.html', 'app.js', 'model.js', 'style.css', '_headers']:
         archive.write(root / 'web' / name, name)
+    for path in sorted((root / 'web/fonts').glob('*')):
+        if path.is_file():archive.write(path, 'fonts/'+path.name)
 print(output)

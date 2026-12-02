@@ -1,11 +1,14 @@
 """Embed the current static editor into the Colab notebook for a no-deploy trial."""
 import json
+import base64
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 path = root / 'notebooks/templates/campus_voice_manual.ipynb'
 nb = json.loads(path.read_text())
 html = (root / 'web/index.html').read_text()
 css = (root / 'web/style.css').read_text()
+font_data=base64.b64encode((root / 'web/fonts/CP_Revenge.ttf').read_bytes()).decode('ascii')
+css=css.replace('url("fonts/CP_Revenge.ttf")','url("data:font/ttf;base64,'+font_data+'")')
 model = (root / 'web/model.js').read_text().replace('export function', 'function')
 app = (root / 'web/app.js').read_text().replace("import {validateProject,exportEdit} from './model.js';", '')
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>'+css+'</style>')
@@ -36,7 +39,7 @@ for transcription_cell in nb['cells']:
 for render_cell in nb['cells']:
     if 'caption-renderer' in render_cell.get('metadata', {}).get('tags', []):
         modules = []
-        for module in ['captions', 'radio_layout', 'render_clip']:
+        for module in ['captions', 'radio_layout', 'pop_layout', 'render_clip']:
             code = (root / 'scripts' / (module + '.py')).read_text()
             modules.append('\n'.join(line for line in code.splitlines() if not line.startswith('from scripts.')))
         run = "output_path = render_clip(audio_path, edit, bgm)\nfiles.download(str(output_path))\n"
