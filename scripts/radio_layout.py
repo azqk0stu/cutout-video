@@ -1,6 +1,7 @@
 """Purple radio card matching the user's reference; no external design assets."""
 from pathlib import Path
 import subprocess
+from scripts.speaker_icons import paste_speaker_icon
 from scripts.captions import caption_groups, ass_time, ass_safe
 
 RADIO_COLORS=dict(base='#872D7F',background='#F4E9F7',text='#FFF8FD',ink='#64245E',frame='#B88BB9',muted='#85617E',
@@ -78,6 +79,10 @@ def draw_radio_background(edit,width,height,path,roster):
         d.ellipse((r*.27,r*1.02,r*1.73,r*2.5),fill=colors['ink'])
         mask=Image.new('L',avatar.size,0);ImageDraw.Draw(mask).ellipse((0,0,avatar.width-1,avatar.height-1),fill=255)
         image.paste(avatar,(round(x-r),round(y-r)),mask)
+        icon=edit.get('layout',{}).get('speaker_icons',{}).get(roster[i]) if i<len(roster) else None
+        if icon:
+            draw=ImageDraw.Draw(image);draw.ellipse((x-r,y-r,x+r,y+r),fill='white')
+            paste_speaker_icon(image,icon,x,y,r-max(3,int(scale*.007)))
         draw=ImageDraw.Draw(image)
         draw.ellipse((x-r,y-r,x+r,y+r),outline=accent,width=max(3,int(scale*.007)))
         box=geo['names'][i];draw.rounded_rectangle(rect(box),radius=int(scale*.014),outline=accent,width=max(2,int(scale*.004)))

@@ -19,3 +19,5 @@ main{max-width:1200px}#editor{display:grid;grid-template-columns:minmax(260px,1f
 .is-pop .pv-footer{left:3.5%;top:77%;width:93%;height:8.7%;background:#fce7f0;border-color:#e982b1;border-radius:9px;font-size:10px}.is-pop .pv-footer span+span{border-color:#e982b1}
 
 .is-pop .pv-footer span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8px}
+
+.pv-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}.pv-avatar.has-image:before,.pv-avatar.has-image:after{display:none}

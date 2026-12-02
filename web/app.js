@@ -21,7 +21,7 @@ function renderSegments(){
   }
 }
 function loadProject(p,selection){
-  project=validateProject(p);$('editor').hidden=false;
+  project=validateProject(p);project.speaker_icons=Object.assign(Object.create(null),p.speaker_icons||{},selection?.layout?.speaker_icons||{});$('editor').hidden=false;
   renderCandidates();renderSpeakers();
   const c=selection||project.candidates[0]||{start:project.segments[0].start,end:Math.min(project.segments.at(-1).end,project.segments[0].start+60)};
   range(c.start,c.end);$('title').value=c.title||'';$('volume').value=c.bgm_volume??0.12;$('format').value=c.format||'vertical';
@@ -64,7 +64,7 @@ async function listen(context=false){
 }
 $('listen').onclick=()=>listen();$('context').onclick=()=>listen(true);
 $('audio').ontimeupdate=()=>{if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
-function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean)};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
+function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean),speaker_icons:Object.fromEntries(Object.entries(project.speaker_icons||{}).filter(([name])=>edit.segments.some(s=>(s.speaker||'話者')===name)||[$('speakerA').value,$('speakerB').value].includes(name)))};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
 function download(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('download').onclick=()=>{try{download(selection(),'clip-edit.json');status('Colab用の編集JSONを保存しました。再編集用には「作業全体を保存」も使ってください。')}catch(e){status(e.message)}};
 $('saveSession').onclick=()=>{try{download({kind:'campus-voice-session',version:1,project,selection:selection()},'campus-voice-session.json');dirty=false;$('saveState').textContent='作業を保存しました';status('作業全体を保存しました。次回はこのJSONと元音声を読み込むと再開できます。')}catch(e){status(e.message)}};
@@ -121,7 +121,7 @@ function renderSpeakers(){
     const label=document.createElement('label');label.textContent=`${name} の名前`;
     const input=document.createElement('input');input.value=name;input.setAttribute('aria-label',`${name}の名前`);
     const button=document.createElement('button');button.textContent='この話者をまとめて変更';button.className='secondary';
-    button.onclick=()=>{const next=input.value.trim();if(!next){status('名前を入力してください');return}for(const s of project.segments){if(s.speaker===name)s.speaker=next}changed();renderSegments();renderSpeakers();renderLayoutSpeakers();renderVideoPreview()};
+    button.onclick=()=>{const next=input.value.trim();if(!next){status('名前を入力してください');return}if(next!==name&&project.speaker_icons[name]){if(!project.speaker_icons[next])project.speaker_icons[next]=project.speaker_icons[name];delete project.speaker_icons[name]}for(const s of project.segments){if(s.speaker===name)s.speaker=next}changed();renderSegments();renderSpeakers();renderLayoutSpeakers();renderVideoPreview()};
     label.append(input,button);root.append(label);
   }
 }
@@ -145,8 +145,33 @@ function renderVideoPreview(){
   $('pvTitle').textContent=$('title').value||'ラジオ切り抜き';
   const selected=project.segments.filter(s=>s.end>+$('start').value&&s.start<+$('end').value);
   for(const [i,id] of ['speakerA','speakerB'].entries()){
-    const name=$(id).value;$('pvName'+(i?'B':'A')).textContent=name||'—';
+    const name=$(id).value;const avatar=document.querySelector(i?'.pv-b':'.pv-a');avatar.replaceChildren();avatar.classList.remove('has-image');
+    if(project.speaker_icons?.[name]){const image=document.createElement('img');image.alt=name+'のアイコン';image.src=project.speaker_icons[name];avatar.append(image);avatar.classList.add('has-image')}
+    $('icon'+(i?'B':'A')).disabled=!name;$('removeIcon'+(i?'B':'A')).disabled=!project.speaker_icons?.[name];
+    $('pvName'+(i?'B':'A')).textContent=name||'—';
     $('pvText'+(i?'B':'A')).textContent=selected.find(s=>(s.speaker||'話者')===name)?.text||'ここに字幕が表示されます';
   }
   $('pvProgram').textContent=$('programName').value||'Campus Voice';$('pvDate').textContent=$('episodeDate').value||'日程未設定';$('pvRange').textContent=`${clock(+$('start').value)}〜${clock(+$('end').value)}`;
+}
+
+async function setSpeakerIcon(file,side){
+  if(!file)return;
+  const owner=project;const name=$('speaker'+side).value;
+  if(!owner||!name){status('先に画像を設定する話者を選択してください');return}
+  try{
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('10MB以下のPNG・JPEG・WebP画像を選択してください');
+    const bitmap=await createImageBitmap(file);
+    try{
+      if(bitmap.width*bitmap.height>25_000_000)throw Error('画像が大きすぎます。小さい画像を選択してください');
+      const edge=Math.min(bitmap.width,bitmap.height);const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+      canvas.getContext('2d').drawImage(bitmap,(bitmap.width-edge)/2,(bitmap.height-edge)/2,edge,edge,0,0,512,512);
+      const encoded=canvas.toDataURL('image/png');
+      if(project!==owner)return;
+      owner.speaker_icons[name]=encoded;changed();renderVideoPreview();status(name+'のアイコンを設定しました。作業全体を保存すると画像も残せます。');
+    }finally{bitmap.close()}
+  }catch(error){status(error.message)}
+}
+for(const side of ['A','B']){
+  $('icon'+side).onchange=async event=>{const file=event.target.files[0];await setSpeakerIcon(file,side);event.target.value=''};
+  $('removeIcon'+side).onclick=()=>{const name=$('speaker'+side).value;if(project&&name){delete project.speaker_icons[name];changed();renderVideoPreview();status(name+'の画像を削除しました。')}};
 }

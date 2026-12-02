@@ -96,4 +96,32 @@ class BrowserTest(unittest.TestCase):
             page.on('dialog',lambda dialog:dialog.accept())
             browser.close()
 
+    def test_speaker_icon_upload_resume_rename_and_remove(self):
+        from PIL import Image
+        from io import BytesIO
+        icon=BytesIO();Image.new('RGB',(120,80),'#2477CC').save(icon,format='PNG')
+        data=dict(version=1,audio_name='radio.mp3',segments=[dict(start=0,end=20,text='字幕',speaker='A'),dict(start=20,end=40,text='次',speaker='B')],candidates=[dict(start=0,end=40,title='候補')])
+        with sync_playwright() as p,tempfile.TemporaryDirectory() as directory:
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            page=browser.new_page(accept_downloads=True);page.goto('http://127.0.0.1:5189/')
+            page.locator('#project').set_input_files(dict(name='analysis.json',mimeType='application/json',buffer=json.dumps(data).encode()))
+            page.locator('#iconA').set_input_files(dict(name='icon.png',mimeType='image/png',buffer=icon.getvalue()))
+            page.locator('.pv-a img').wait_for()
+            with page.expect_download() as event:page.locator('#saveSession').click()
+            session=Path(directory)/'session.json';event.value.save_as(session)
+            saved=json.loads(session.read_text())
+            self.assertTrue(saved['project']['speaker_icons']['A'].startswith('data:image/png;base64,'))
+            page.reload();page.locator('#project').set_input_files(session)
+            page.locator('.pv-a img').wait_for()
+            page.get_by_text('話者の名前をまとめて設定',exact=True).click()
+            page.get_by_label('Aの名前',exact=True).fill('司会')
+            page.get_by_role('button',name='この話者をまとめて変更').first.click()
+            page.locator('.pv-a img').wait_for()
+            with page.expect_download() as event:page.locator('#download').click()
+            output=Path(directory)/'edit.json';event.value.save_as(output)
+            self.assertIn('司会',json.loads(output.read_text())['layout']['speaker_icons'])
+            page.locator('#removeIconA').click()
+            self.assertEqual(page.locator('.pv-a img').count(),0)
+            page.on('dialog',lambda dialog:dialog.accept());browser.close()
+
 if __name__=='__main__': unittest.main()

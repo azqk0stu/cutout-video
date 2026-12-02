@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import tempfile
 import urllib.request
+from scripts.speaker_icons import paste_speaker_icon
 from scripts.captions import caption_groups,ass_time,ass_safe
 from scripts.radio_layout import fit_text,radio_speakers
 
@@ -88,7 +89,11 @@ def draw_pop_background(edit,width,height,path,roster):
     for i,(cx,cy) in enumerate(geo['portraits']):
         r=geo['radius'];x=cx*width;y=cy*height
         draw.ellipse((x-r,y-r,x+r,y+r),fill='white',outline=colors['pink'] if i==0 else colors['light_pink'],width=max(3,int(scale*.016)))
-        # Reference uses empty circular icon slots; no unrelated silhouette is added.
+        icon=edit.get('layout',{}).get('speaker_icons',{}).get(roster[i]) if i<len(roster) else None
+        if icon:
+            paste_speaker_icon(image,icon,x,y,r-max(3,int(scale*.016)))
+            draw=ImageDraw.Draw(image)
+        # Keep the reference's empty circle when no image is selected.
         box=geo['names'][i]
         draw.rounded_rectangle(rect(box),radius=max(3,int(scale*.009)),fill='white',outline=colors['pink'],width=max(2,int(scale*.004)))
         centered(roster[i] if i<len(roster) else '—',box,int(scale*.035))
