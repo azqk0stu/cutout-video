@@ -3,6 +3,16 @@ import math
 import re
 
 
+def json_convert(value):
+    """Convert NumPy analysis values without silently stringifying other objects."""
+    import numpy as np
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    raise TypeError(f'保存できない型: {type(value).__name__}')
+
+
 def summarize_excerpt(segments, max_chars=220):
     """Extract representative sentences; never invent claims or paraphrase ASR.
 
@@ -86,7 +96,7 @@ def suggest_candidates(segments, embeddings=None, limit=10):
                                 title=first['text'][:40], reason=' / '.join(reasons),
                                 score=round(score,4), density=round(density,3),
                                 reactions=reactions, topic_start=bool(topic and embeddings is not None),
-                                tempo=round(tempo,3), clean_end=clean_end, opening=topic))
+                                tempo=round(tempo,3), clean_end=bool(clean_end), opening=bool(topic)))
     chosen = []
     ranked = sorted(windows, key=lambda c: c['score'], reverse=True)
     def compatible(candidate):

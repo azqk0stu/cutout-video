@@ -78,3 +78,23 @@ class NotebookTests(unittest.TestCase):
             finally:os.chdir(previous)
 
 if __name__=='__main__': unittest.main()
+
+class AnalysisJsonTests(unittest.TestCase):
+    def test_generated_analysis_save_accepts_numpy_values(self):
+        import numpy as np
+        source=next(''.join(c['source']) for c in NB['cells'] if 'analysis' in c.get('metadata',{}).get('tags',[]))
+        tree=ast.parse(source)
+        converter=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='json_convert')
+        save=next(n for n in tree.body if isinstance(n,ast.Expr) and isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Attribute) and n.value.func.attr=='write_text' and isinstance(n.value.func.value,ast.Call) and n.value.func.value.args and isinstance(n.value.func.value.args[0],ast.Constant) and n.value.func.value.args[0].value=='analysis.json')
+        project={'candidates':[{'clean_end':np.bool_(True),'score':np.float32(.5)}], 'analysis':{'count':np.int64(2),'vector':np.array([1,2])}}
+        previous=Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(directory)
+                scope=dict(Path=Path,json=json,project=project)
+                exec(compile(ast.Module(body=[converter,save],type_ignores=[]),'analysis-save','exec'),scope)
+                saved=json.loads(Path('analysis.json').read_text(encoding='utf-8'))
+                self.assertIs(saved['candidates'][0]['clean_end'],True)
+                self.assertEqual(saved['analysis'],{'count':2,'vector':[1,2]})
+                with self.assertRaises(TypeError):scope['json_convert'](object())
+            finally:os.chdir(previous)

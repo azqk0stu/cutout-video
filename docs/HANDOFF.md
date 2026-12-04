@@ -1,6 +1,10 @@
 # Campus Voice 開発引き継ぎ
 
-更新日: 2026-12-02（日本時間）
+更新日: 2026-12-04（日本時間）
+
+## 2026-12-04 解析JSONのNumPy型保存エラー修正
+
+ユーザーのColab③でjson.dumps(project)がNumPyのbool型により失敗。追加セルのnp.generic.item()/ndarray.tolist()で復旧したため、本体の保存にも同じ変換を組み込んだ。scripts/candidates.pyのjson_convertをテンプレートへ埋め込み、保存時defaultに指定。clean_end/openingも組み込みboolへ明示変換。未知の型は文字列化せずエラーを維持。UTF-8を明示。生成済み5ステップColabも更新。生成セルの実保存処理へNumPy bool/float/int/配列を渡す回帰テストを追加。既に救出済みのanalysis.jsonはそのまま使えるので再解析不要。
 
 ## 2026-12-02 出演人数「不明」を追加
 
