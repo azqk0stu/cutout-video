@@ -3,6 +3,7 @@ export function validateProject(p) {
   if (p?.version !== 1 || !Array.isArray(p.segments) || !Array.isArray(p.candidates)) throw Error('対応する解析結果ではありません');
   for (const s of p.segments) if (!Number.isFinite(s.start) || !Number.isFinite(s.end) || s.start < 0 || s.end <= s.start || typeof s.text !== 'string') throw Error('字幕の時刻・内容が不正です');
   for (const c of p.candidates) if (!Number.isFinite(c.start) || !Number.isFinite(c.end) || c.start < 0 || c.end <= c.start) throw Error('候補の時刻が不正です');
+  if(p.markers!==undefined&&(!Array.isArray(p.markers)||p.markers.some(m=>!Number.isFinite(m.time)||m.time<0||typeof m.label!=='string')))throw Error('編集メモの形式が不正です');
   return p;
 }
 export function exportEdit(project, start, end, segments, bgmVolume, format) {

@@ -66,3 +66,12 @@ html{scroll-padding-bottom:140px}
 .seek-controls{display:flex;gap:6px;flex-shrink:0}.seek-controls button{margin:0;padding:8px 10px;font-size:12px;white-space:nowrap}
 @media(min-width:601px) and (max-width:1000px){.audio-dock-inner{flex-wrap:wrap;gap:10px 16px}.audio-dock-label{flex-basis:calc(100% - 220px)}.audio-dock audio{order:3;flex-basis:70%}.playback-speed{order:4}body{padding-bottom:190px}}
 @media(max-width:600px){.seek-controls{grid-column:1;grid-row:3}.playback-speed{grid-column:2;grid-row:2/4}.audio-dock audio{grid-column:1/-1;grid-row:2}.playback-speed{grid-row:3}.audio-dock-inner{gap:10px 12px}}
+
+body{padding-bottom:var(--player-space,300px)}html{scroll-padding-bottom:var(--player-space,300px)}
+.timeline-panel{max-width:1200px;margin:0 auto 8px}.timeline-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:#79566c}.timeline-heading button{padding:5px 10px;min-height:32px;font-size:12px;margin:0 0 6px}.timeline-key{font-size:11px}
+.timeline-track{position:relative;height:47px;background:repeating-linear-gradient(to bottom,#fce7f0 0 14px,#fffafd 14px 16px);border:1px solid #edbbd1;border-radius:6px;overflow:hidden}
+.timeline-point{position:absolute;padding:0;margin:0;min-height:0;height:12px;min-width:12px;border:0;border-radius:3px;box-shadow:none;transform:translateX(-1px)}.timeline-point:hover{box-shadow:0 0 0 2px #542b44;z-index:2}.timeline-point:disabled{opacity:.65}.point-range{top:1px;background:#b82c70}.point-laughter{top:17px;background:#8054ad}.point-note{top:33px;background:#267a96}
+#timelinePlayhead{position:absolute;top:0;bottom:0;width:2px;background:#542b44;pointer-events:none;z-index:3}
+.timeline-seek-label{margin:5px 0 0;font-size:11px;font-weight:400}.timeline-seek-label output{margin-left:8px}#timelineSeek{margin:0;padding:0;min-height:20px;height:20px;accent-color:#b82c70;width:100%;cursor:pointer}
+.marker-row{display:flex;gap:8px;align-items:center;margin:8px 0}.marker-row input{min-width:0;margin:0}.marker-row button{flex-shrink:0;margin:0;padding:8px 12px}.audio-dock{max-height:50vh;overflow-y:auto}
+@media(max-width:600px){.timeline-key{display:block}.timeline-heading{align-items:start}.timeline-heading button{flex-shrink:0}.timeline-seek-label{font-size:10px}}

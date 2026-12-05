@@ -199,4 +199,33 @@ class BrowserTest(unittest.TestCase):
             self.assertEqual(json.loads(target.read_text())['bgm'],{'mode':'custom','filename':'pop.mp3'})
             page.on('dialog',lambda dialog:dialog.accept());browser.close()
 
+    def test_timeline_seek_and_marker_resume(self):
+        with sync_playwright() as p, tempfile.TemporaryDirectory() as directory:
+            audio=Path(directory)/'radio.wav'
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=duration=24',str(audio)],check=True)
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            page=browser.new_page(accept_downloads=True)
+            page.goto('http://127.0.0.1:5189/')
+            project={'version':1,'audio_name':'radio.wav','segments':[{'start':0,'end':24,'text':'会話','speaker':'A'},{'start':8,'end':10,'text':'(笑い声)','speaker':'','event':'laughter'}],'candidates':[{'start':3,'end':20,'title':'候補'}]}
+            page.locator('#project').set_input_files({'name':'analysis.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
+            self.assertEqual(page.locator('.point-laughter').count(),1)
+            self.assertTrue(page.locator('#addMarker').is_disabled())
+            page.locator('#audioFile').set_input_files(audio)
+            page.wait_for_function('Number.isFinite(document.querySelector("#audio").duration)')
+            page.locator('.point-laughter').click()
+            self.assertAlmostEqual(page.locator('#audio').evaluate('(a)=>a.currentTime'),8,places=1)
+            page.locator('#addMarker').click()
+            self.assertEqual(page.locator('.point-note').count(),1)
+            page.locator('#markerList').evaluate('(e)=>e.closest("details").open=true')
+            page.locator('#markerList input').fill('ここで効果音')
+            with page.expect_download() as event:page.locator('#saveSession').click()
+            target=Path(directory)/'session.json';event.value.save_as(target)
+            self.assertEqual(json.loads(target.read_text())['project']['markers'],[{'time':8,'label':'ここで効果音'}])
+            page.reload();page.locator('#project').set_input_files(target)
+            self.assertEqual(page.locator('.point-note').count(),1)
+            page.locator('#markerList').evaluate('(e)=>e.closest("details").open=true')
+            page.get_by_role('button',name='0:08.0の編集メモを削除').click()
+            self.assertEqual(page.locator('.point-note').count(),0)
+            page.on('dialog',lambda dialog:dialog.accept());browser.close()
+
 if __name__=='__main__': unittest.main()

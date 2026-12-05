@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let project,url,stopAt,dirty=false;
 let bgmUrl=null,customBgmName='';
 function status(message){$('status').textContent=message}
-function changed(){dirty=true;$('saveState').textContent='未保存の変更があります'}
+function changed(){renderTimeline();dirty=true;$('saveState').textContent='未保存の変更があります'}
 function range(start,end){$('start').value=start;$('end').value=end;renderSegments();updateDuration()}
 function renderSegments(){
   const root=$('segments');root.replaceChildren();
@@ -35,7 +35,7 @@ function renderSegments(){
   }
 }
 function loadProject(p,selection){
-  project=validateProject(p);project.speaker_icons=Object.assign(Object.create(null),p.speaker_icons||{},selection?.layout?.speaker_icons||{});$('editor').hidden=false;
+  project=validateProject(p);project.markers=project.markers||[];renderMarkerList();project.speaker_icons=Object.assign(Object.create(null),p.speaker_icons||{},selection?.layout?.speaker_icons||{});$('editor').hidden=false;
   renderCandidates();renderSpeakers();
   const c=selection||project.candidates[0]||{start:project.segments[0].start,end:Math.min(project.segments.at(-1).end,project.segments[0].start+60)};
   range(c.start,c.end);$('title').value=c.title||'';$('volume').value=c.bgm_volume??0.12;$('format').value=c.format||'vertical';
@@ -81,7 +81,7 @@ async function listen(context=false){
   }catch(e){status(e.message)}
 }
 $('listen').onclick=()=>listen();$('context').onclick=()=>listen(true);
-$('audio').ontimeupdate=()=>{if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
+$('audio').ontimeupdate=()=>{updateTimelineClock();if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
 function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;const bgm=$('bgmChoice').value;edit.bgm=bgm==='none'?{mode:'none'}:(bgm==='custom'?{mode:'custom',filename:customBgmName}:{mode:'builtin',id:bgm});edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean),speaker_icons:Object.fromEntries(Object.entries(project.speaker_icons||{}).filter(([name])=>edit.segments.some(s=>(s.speaker||'話者')===name)||[$('speakerA').value,$('speakerB').value].includes(name)))};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
 function download(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('download').onclick=()=>{try{download(selection(),'clip-edit.json');status('Colab用の編集JSONを保存しました。再編集用には「作業全体を保存」も使ってください。')}catch(e){status(e.message)}};
@@ -89,12 +89,13 @@ $('saveSession').onclick=()=>{try{download({kind:'campus-voice-session',version:
 $('clear').onclick=()=>{
   if(dirty&&!confirm('未保存の編集を破棄して消去しますか？'))return;
   $('bgmPreview').pause();if(bgmUrl)URL.revokeObjectURL(bgmUrl);bgmUrl=null;customBgmName='';$('customBgmFile').value='';$('bgmChoice').value='none';updateBgmPreview();project=null;dirty=false;stopAt=null;$('editor').hidden=true;$('audio').pause();$('audio').removeAttribute('src');$('audio').load();$('playingFile').textContent='元音声を選択してください';
-  if(url)URL.revokeObjectURL(url);url=null;$('project').value='';$('audioFile').value='';$('candidates').replaceChildren();$('segments').replaceChildren();
+  if(url)URL.revokeObjectURL(url);url=null;$('project').value='';$('audioFile').value='';$('candidates').replaceChildren();$('segments').replaceChildren();renderTimeline();renderMarkerList();
   status('読み込んだデータを消去しました。端末に保存済みのファイルは別途削除してください。');
 };
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 
 function updateDuration(){
+  renderTimeline();
   renderVideoPreview();
   const duration=+$('end').value-+$('start').value;
   $('duration').textContent=Number.isFinite(duration)&&duration>0 ? `切り抜き範囲：元音声の${(+$('start').value).toFixed(1)}〜${(+$('end').value).toFixed(1)}秒 ／ ${duration.toFixed(1)}秒${duration<30||duration>60?' · おすすめは30〜60秒です':''}` : '開始・終了を確認してください';
@@ -243,3 +244,55 @@ $('customBgmFile').onchange=event=>{
 $('volume').addEventListener('input',()=>{$('bgmPreview').volume=Math.max(0,Math.min(1,Number($('volume').value)||0))});
 $('bgmPreview').addEventListener('play',()=>{$('audio').pause();stopAt=null});
 $('audio').addEventListener('play',()=>{$('bgmPreview').pause()});
+
+function timelineDuration(){
+ const duration=$('audio').duration;
+ return Number.isFinite(duration)&&duration>0?duration:(project?Math.max(...project.segments.map(s=>s.end),...project.candidates.map(s=>s.end)):0);
+}
+function seekToPoint(time){
+ const audio=$('audio');if(!audio.src||!Number.isFinite(audio.duration))return;
+ stopAt=null;audio.currentTime=Math.max(0,Math.min(audio.duration,time));updateTimelineClock();
+}
+function updateTimelineClock(){
+ const audio=$('audio'),ready=Boolean(audio.src)&&Number.isFinite(audio.duration)&&audio.duration>0;
+ $('timelineSeek').disabled=!ready;$('addMarker').disabled=!ready||!project;
+ const duration=timelineDuration();$('timelineSeek').max=duration||1;$('timelineSeek').value=ready?audio.currentTime:0;
+ $('timelineClock').textContent=ready?`${clock(audio.currentTime)} / ${clock(duration)}`:'音声を選ぶと印の位置へ移動できます';
+ $('timelinePlayhead').style.left=(ready?audio.currentTime/duration*100:0)+'%';
+}
+function renderTimeline(){
+ const root=$('timelineTrack');for(const item of root.querySelectorAll('.timeline-point'))item.remove();
+ const duration=timelineDuration(),ready=Boolean($('audio').src)&&Number.isFinite($('audio').duration);
+ if(project&&duration>0){
+  function point(start,end,kind,label){
+   if(start>duration||end<0)return;
+   const button=document.createElement('button');button.type='button';button.className='timeline-point '+kind;
+   button.style.left=(Math.max(0,start)/duration*100)+'%';button.style.width=Math.max(.5,(Math.min(duration,end)-Math.max(0,start))/duration*100)+'%';
+   button.title=label;button.setAttribute('aria-label',label);button.disabled=!ready;
+   button.onclick=()=>seekToPoint(start);root.append(button);
+  }
+  point(+$('start').value,+$('end').value,'point-range',`切り抜き開始 ${clock(+$('start').value)}`);
+  for(const s of project.segments.filter(s=>s.event==='laughter'))point(s.start,s.end,'point-laughter',`笑い声 ${clock(s.start)}${s.needs_review?'・要確認':''}`);
+  for(const m of project.markers||[])point(m.time,m.time,'point-note',`編集メモ ${clock(m.time)}：${m.label}`);
+ }
+ updateTimelineClock();
+}
+function renderMarkerList(){
+ const root=$('markerList');root.replaceChildren();
+ if(!project?.markers?.length){root.textContent='編集メモはまだありません。';return}
+ for(const marker of project.markers){
+  const row=document.createElement('div');row.className='marker-row';
+  const jump=document.createElement('button');jump.type='button';jump.className='secondary';jump.textContent=clock(marker.time);jump.onclick=()=>seekToPoint(marker.time);
+  const label=document.createElement('input');label.value=marker.label;label.maxLength=120;label.setAttribute('aria-label',clock(marker.time)+'の編集メモ');label.oninput=()=>{marker.label=label.value;changed()};
+  const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='削除';remove.setAttribute('aria-label',clock(marker.time)+'の編集メモを削除');remove.onclick=()=>{project.markers=project.markers.filter(m=>m!==marker);changed();renderMarkerList()};
+  row.append(jump,label,remove);root.append(row);
+ }
+}
+$('addMarker').onclick=()=>{
+ if(!project||!Number.isFinite($('audio').duration))return;
+ project.markers.push({time:Number($('audio').currentTime.toFixed(1)),label:'編集ポイント'});project.markers.sort((a,b)=>a.time-b.time);changed();renderMarkerList();
+};
+$('timelineSeek').oninput=event=>seekToPoint(Number(event.target.value));
+for(const event of ['loadedmetadata','emptied','error'])$('audio').addEventListener(event,renderTimeline);
+new ResizeObserver(entries=>{document.documentElement.style.setProperty('--player-space',Math.ceil(entries[0].target.getBoundingClientRect().height+24)+'px')}).observe(document.querySelector('.audio-dock'));
+renderTimeline();
