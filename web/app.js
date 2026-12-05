@@ -182,3 +182,15 @@ $('exportSubtitles').onclick=()=>{try{
  const link=document.createElement('a');link.href=address;link.download='clip-subtitles.'+kind;link.click();setTimeout(()=>URL.revokeObjectURL(address),1000);
  status('字幕を書き出しました。移行先の音声・動画は、この切り抜き開始位置を0秒にそろえてください。');
 }catch(error){status(error.message)}};
+
+function applyPlaybackSpeed(){
+ const speed=Number($('playbackSpeed').value);
+ $('audio').defaultPlaybackRate=speed;$('audio').playbackRate=speed;
+ $('audio').preservesPitch=true;
+}
+$('playbackSpeed').onchange=applyPlaybackSpeed;
+$('audio').addEventListener('loadedmetadata',applyPlaybackSpeed);
+$('audio').addEventListener('ratechange',()=>{
+ const speed=String($('audio').playbackRate);
+ if([...$('playbackSpeed').options].some(option=>option.value===speed))$('playbackSpeed').value=speed;
+});

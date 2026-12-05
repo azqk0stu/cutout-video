@@ -124,4 +124,33 @@ class BrowserTest(unittest.TestCase):
             self.assertEqual(page.locator('.pv-a img').count(),0)
             page.on('dialog',lambda dialog:dialog.accept());browser.close()
 
+    def test_playback_speed_keeps_source_clock_and_export(self):
+        with sync_playwright() as p, tempfile.TemporaryDirectory() as directory:
+            audio=Path(directory)/'radio.wav'
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=duration=4',str(audio)],check=True)
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            page=browser.new_page(accept_downloads=True)
+            page.goto('http://127.0.0.1:5189/')
+            project={'version':1,'audio_name':'radio.wav','segments':[{'start':0,'end':4,'text':'字幕','speaker':'A'}],'candidates':[{'start':1,'end':3,'title':'候補'}]}
+            page.locator('#project').set_input_files({'name':'analysis.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
+            page.locator('#audioFile').set_input_files(audio)
+            page.wait_for_function('Number.isFinite(document.querySelector("audio").duration)')
+            page.evaluate('document.querySelector("audio").currentTime=1')
+            page.locator('#playbackSpeed').select_option('2')
+            self.assertEqual(page.locator('#audio').evaluate('(a)=>a.playbackRate'),2)
+            self.assertAlmostEqual(page.locator('#audio').evaluate('(a)=>a.currentTime'),1,places=1)
+            page.locator('#playbackSpeed').select_option('0.5')
+            page.locator('#audioFile').set_input_files(audio)
+            page.wait_for_function('Number.isFinite(document.querySelector("audio").duration)')
+            self.assertEqual(page.locator('#audio').evaluate('(a)=>a.playbackRate'),.5)
+            with page.expect_download() as event:page.locator('#download').click()
+            target=Path(directory)/'edit.json';event.value.save_as(target)
+            edit=json.loads(target.read_text());self.assertEqual((edit['start'],edit['end']),(1,3))
+            for width in [1280,390]:
+                page.set_viewport_size({'width':width,'height':800})
+                box=page.locator('#playbackSpeed').bounding_box()
+                self.assertLessEqual(box['y']+box['height'],800)
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            page.on('dialog',lambda dialog:dialog.accept());browser.close()
+
 if __name__=='__main__': unittest.main()
