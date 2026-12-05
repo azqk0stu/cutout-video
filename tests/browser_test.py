@@ -127,7 +127,7 @@ class BrowserTest(unittest.TestCase):
     def test_playback_speed_keeps_source_clock_and_export(self):
         with sync_playwright() as p, tempfile.TemporaryDirectory() as directory:
             audio=Path(directory)/'radio.wav'
-            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=duration=4',str(audio)],check=True)
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','sine=duration=24',str(audio)],check=True)
             browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
             page=browser.new_page(accept_downloads=True)
             page.goto('http://127.0.0.1:5189/')
@@ -135,6 +135,13 @@ class BrowserTest(unittest.TestCase):
             page.locator('#project').set_input_files({'name':'analysis.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
             page.locator('#audioFile').set_input_files(audio)
             page.wait_for_function('Number.isFinite(document.querySelector("audio").duration)')
+            page.evaluate('document.querySelector("audio").currentTime=1')
+            page.locator('#skipForward').click()
+            self.assertAlmostEqual(page.locator('#audio').evaluate('(a)=>a.currentTime'),11,places=1)
+            page.locator('#skipBack').click()
+            page.locator('#skipBack').click()
+            self.assertAlmostEqual(page.locator('#audio').evaluate('(a)=>a.currentTime'),0,places=1)
+            self.assertTrue(page.locator('#audio').evaluate('(a)=>a.paused'))
             page.evaluate('document.querySelector("audio").currentTime=1')
             page.locator('#playbackSpeed').select_option('2')
             self.assertEqual(page.locator('#audio').evaluate('(a)=>a.playbackRate'),2)

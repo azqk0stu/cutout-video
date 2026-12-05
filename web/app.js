@@ -194,3 +194,17 @@ $('audio').addEventListener('ratechange',()=>{
  const speed=String($('audio').playbackRate);
  if([...$('playbackSpeed').options].some(option=>option.value===speed))$('playbackSpeed').value=speed;
 });
+
+function updateSeekControls(){
+ const ready=Boolean($('audio').src)&&Number.isFinite($('audio').duration)&&$('audio').duration>0;
+ $('skipBack').disabled=!ready;$('skipForward').disabled=!ready;
+}
+for(const event of ['loadedmetadata','emptied','error'])$('audio').addEventListener(event,updateSeekControls);
+function skipAudio(seconds){
+ const audio=$('audio');
+ if(!audio.src||!Number.isFinite(audio.duration))return;
+ // A manual seek leaves the bounded candidate preview, preserving play/pause.
+ stopAt=null;audio.currentTime=Math.max(0,Math.min(audio.duration,audio.currentTime+seconds));
+}
+$('skipBack').onclick=()=>skipAudio(-10);
+$('skipForward').onclick=()=>skipAudio(10);
