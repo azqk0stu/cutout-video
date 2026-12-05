@@ -45,7 +45,7 @@ for transcription_cell in nb['cells']:
 for render_cell in nb['cells']:
     if 'caption-renderer' in render_cell.get('metadata', {}).get('tags', []):
         modules = []
-        for module in ['captions', 'sfx', 'bgm', 'speaker_icons', 'radio_layout', 'pop_layout', 'render_clip']:
+        for module in ['captions', 'sfx', 'bgm', 'speaker_icons', 'layout_edit', 'radio_layout', 'pop_layout', 'render_clip']:
             code = (root / 'scripts' / (module + '.py')).read_text()
             modules.append('\n'.join(line for line in code.splitlines() if not line.startswith('from scripts.')))
         run = "output_path = render_clip(audio_path, edit, bgm)\nfiles.download(str(output_path))\n"

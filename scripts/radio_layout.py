@@ -1,3 +1,4 @@
+from scripts.layout_edit import apply_layout_offsets
 """Purple radio card matching the user's reference; no external design assets."""
 from pathlib import Path
 import subprocess
@@ -56,7 +57,7 @@ def radio_speakers(edit):
 
 def draw_radio_background(edit,width,height,path,roster):
     from PIL import Image,ImageDraw,ImageFont
-    colors=RADIO_COLORS;geo=radio_geometry(width,height);font=font_path()
+    colors=RADIO_COLORS;geo=apply_layout_offsets(radio_geometry(width,height),edit,width,height,pop=False);font=font_path()
     image=Image.new('RGB',(width,height),colors['background']);draw=ImageDraw.Draw(image)
     # A subtle same-hue vertical gradient.
     for y in range(height):
@@ -100,7 +101,7 @@ def draw_radio_background(edit,width,height,path,roster):
 
 
 def radio_caption_events(edit,width,height,roster):
-    geo=radio_geometry(width,height);font=font_path();colors=RADIO_COLORS;events=[]
+    geo=apply_layout_offsets(radio_geometry(width,height),edit,width,height,pop=False);font=font_path();colors=RADIO_COLORS;events=[]
     def color(hex_value):return '&H'+hex_value[5:7]+hex_value[3:5]+hex_value[1:3]+'&'
     def event(a,b,layer,tags,body):
         events.append(f'Dialogue: {layer},{ass_time(a)},{ass_time(b)},Default,,0,0,0,,{{{tags}}}{body}')

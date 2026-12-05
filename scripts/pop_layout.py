@@ -1,3 +1,4 @@
+from scripts.layout_edit import apply_layout_offsets
 """Reference pink alternating radio composition using the supplied CP_Revenge font."""
 import base64
 import hashlib
@@ -44,7 +45,7 @@ def pop_geometry(width,height):
 
 def draw_pop_background(edit,width,height,path,roster):
     from PIL import Image,ImageDraw,ImageFont
-    colors=POP_COLORS;geo=pop_geometry(width,height);font=pop_font_path();scale=min(width,height)
+    colors=POP_COLORS;geo=apply_layout_offsets(pop_geometry(width,height),edit,width,height,pop=True);font=pop_font_path();scale=min(width,height)
     image=Image.new('RGB',(width,height),'white');draw=ImageDraw.Draw(image)
     left,right=int(width*.045),int(width*.955)
     for y in range(int(height*.022),int(height*.976)):
@@ -82,9 +83,10 @@ def draw_pop_background(edit,width,height,path,roster):
             angle=rotation+i*math.pi/points;radius=r if i%2==0 else r*.42
             coords.append((cx+math.cos(angle)*radius,cy+math.sin(angle)*radius))
         draw.polygon(coords,fill=colors['pink'])
-    star(width*.281,height*.115,scale*.055,rotation=-1.8)
-    star(width*.725,height*.159,scale*.032,rotation=-1.5)
-    for x,y in [(.237,.148),(.716,.091),(.680,.181)]:star(width*x,height*y,scale*.018,points=4,rotation=-math.pi/2)
+    tx=geo['title'][0]-.28;ty=geo['title'][1]-.098
+    star(width*(.281+tx),height*(.115+ty),scale*.055,rotation=-1.8)
+    star(width*(.725+tx),height*(.159+ty),scale*.032,rotation=-1.5)
+    for x,y in [(.237,.148),(.716,.091),(.680,.181)]:star(width*(x+tx),height*(y+ty),scale*.018,points=4,rotation=-math.pi/2)
     centered(edit.get('title') or 'タイトル',geo['title'],int(scale*.112),title=True)
     for i,(cx,cy) in enumerate(geo['portraits']):
         r=geo['radius'];x=cx*width;y=cy*height
@@ -111,7 +113,7 @@ def draw_pop_background(edit,width,height,path,roster):
 
 
 def pop_caption_events(edit,width,height,roster):
-    geo=pop_geometry(width,height);font=pop_font_path();events=[];scale=min(width,height)
+    geo=apply_layout_offsets(pop_geometry(width,height),edit,width,height,pop=True);font=pop_font_path();events=[];scale=min(width,height)
     def event(a,b,layer,tags,body):events.append(f'Dialogue: {layer},{ass_time(a)},{ass_time(b)},Default,,0,0,0,,{{{tags}}}{body}')
     def color(value):return '&H'+value[5:7]+value[3:5]+value[1:3]+'&'
     for a,b,groups in caption_groups([s for s in edit['segments'] if not s.get('event')],edit['start'],edit['end']):

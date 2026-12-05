@@ -1,7 +1,7 @@
 import {validateProject,exportEdit,exportSubtitles} from './model.js';
 const $=id=>document.getElementById(id);
 let project,url,stopAt,dirty=false;
-let bgmUrl=null,customBgmName='';
+let bgmUrl=null,customBgmName='',layoutOffsets={};
 const SFX_LENGTHS={ping:.8,pop:.35,drum:.65},SFX_NAMES={ping:'キラッ',pop:'ポン',drum:'ドン'};
 const activeSfx=new Set();let lastSfxTime=0,sfxFrame=null,playedSfx=new WeakSet();
 function status(message){$('status').textContent=message}
@@ -56,7 +56,7 @@ function loadProject(p,selection){
   if(bgmUrl)URL.revokeObjectURL(bgmUrl);bgmUrl=null;
   $('bgmChoice').value=bgm?.mode==='builtin'?bgm.id:(bgm?.mode==='custom'||(!bgm&&selection)?'custom':'none');
   if(!$('bgmChoice').value)$('bgmChoice').value='none';updateBgmPreview();
-  const layout=c.layout||{};
+  const layout=c.layout||{};layoutOffsets=readLayoutOffsets(layout.offsets||{});syncLayoutInputs();
   $('videoLayout').value=layout.preset||'radio-pop';$('programName').value=layout.program_name||'';$('episodeDate').value=layout.episode_date||'';
   renderLayoutSpeakers(layout.speaker_order);renderVideoPreview();
   dirty=false;$('saveState').textContent='読み込み済み';
@@ -95,7 +95,7 @@ async function listen(context=false){
 }
 $('listen').onclick=()=>listen();$('context').onclick=()=>listen(true);
 $('audio').ontimeupdate=()=>{updateTimelineClock();if($('livePreview').checked)renderVideoPreview();if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
-function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;const bgm=$('bgmChoice').value;edit.bgm=bgm==='none'?{mode:'none'}:(bgm==='custom'?{mode:'custom',filename:customBgmName}:{mode:'builtin',id:bgm});edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean),speaker_icons:Object.fromEntries(Object.entries(project.speaker_icons||{}).filter(([name])=>edit.segments.some(s=>(s.speaker||'話者')===name)||[$('speakerA').value,$('speakerB').value].includes(name)))};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
+function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;const bgm=$('bgmChoice').value;edit.bgm=bgm==='none'?{mode:'none'}:(bgm==='custom'?{mode:'custom',filename:customBgmName}:{mode:'builtin',id:bgm});edit.layout={offsets:readLayoutOffsets(layoutOffsets),preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean),speaker_icons:Object.fromEntries(Object.entries(project.speaker_icons||{}).filter(([name])=>edit.segments.some(s=>(s.speaker||'話者')===name)||[$('speakerA').value,$('speakerB').value].includes(name)))};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
 function download(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('download').onclick=()=>{try{download(selection(),'clip-edit.json');status('Colab用の編集JSONを保存しました。再編集用には「作業全体を保存」も使ってください。')}catch(e){status(e.message)}};
 $('saveSession').onclick=()=>{try{download({kind:'campus-voice-session',version:1,project,selection:selection()},'campus-voice-session.json');dirty=false;$('saveState').textContent='作業を保存しました';status('作業全体を保存しました。次回はこのJSONと元音声を読み込むと再開できます。')}catch(e){status(e.message)}};
@@ -183,6 +183,7 @@ function renderVideoPreview(){
     $('pvName'+(i?'B':'A')).textContent=name||'—';
     $('pvText'+(i?'B':'A')).textContent=($('livePreview').checked?selected.filter(s=>!s.event&&s.start<=$('audio').currentTime&&s.end>$('audio').currentTime).filter(s=>(s.speaker||'話者')===name).map(s=>s.text).join(' '):selected.find(s=>!s.event&&(s.speaker||'話者')===name)?.text)||($('livePreview').checked?'…':'ここに字幕が表示されます');
   }
+  applyPreviewOffsets();
   $('pvProgram').textContent=$('programName').value||'Campus Voice';$('pvDate').textContent=$('episodeDate').value||'日程未設定';$('pvRange').textContent=`${clock(+$('start').value)}〜${clock(+$('end').value)}`;
 }
 
@@ -357,3 +358,56 @@ $('livePreview').onchange=renderVideoPreview;
 
 function needsSpeakerReview(segment){return !segment.event&&!segment.speaker_confirmed&&(!segment.speaker?.trim()||!segment.speaker_review||segment.speaker_review_requested||segment.speaker_review.needs_review)}
 $('onlySpeakerReview').onchange=renderSegments;
+
+const LAYOUT_SELECTORS={title:'.pv-title',speakerA:'.pv-a,.pv-na',speakerB:'.pv-b,.pv-nb',subtitleA:'.pv-ba',subtitleB:'.pv-bb',footer:'.pv-footer'};
+function readLayoutOffsets(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('配置データが不正です');
+ for(const [key,offset] of Object.entries(value))if(!Object.hasOwn(LAYOUT_SELECTORS,key)||!offset||typeof offset!=='object'||Array.isArray(offset)||Object.keys(offset).some(k=>!['x','y'].includes(k))||['x','y'].some(k=>offset[k]!==undefined&&(!Number.isFinite(offset[k])||Math.abs(offset[k])>.2)))throw Error('配置データが不正です');
+ return JSON.parse(JSON.stringify(value));
+}
+function syncLayoutInputs(){const offset=layoutOffsets[$('layoutPart').value]||{};$('layoutX').value=Math.round((offset.x||0)*1000)/10;$('layoutY').value=Math.round((offset.y||0)*1000)/10}
+function applyPreviewOffsets(){
+ const frame=$('videoPreview');
+ $('layoutNotice').textContent=$('videoLayout').value==='simple'?'シンプル字幕ではパーツの配置編集は使いません。':'配置は作業JSONと動画に反映します。画面外の部分は出力サイズごとに補正します。';
+ if(frame.hidden)return;
+ for(const [group,selector] of Object.entries(LAYOUT_SELECTORS)){
+  const offset=layoutOffsets[group]||{x:0,y:0};
+  for(const node of frame.querySelectorAll(selector)){
+   node.style.translate=`${(offset.x||0)*frame.clientWidth}px ${(offset.y||0)*frame.clientHeight}px`;
+   node.dataset.layoutGroup=group;node.classList.toggle('layout-selected',$('layoutControls').open&&$('layoutPart').value===group);
+  }
+ }
+ const groups=Object.entries(LAYOUT_SELECTORS).map(([key,selector])=>({key,boxes:[...frame.querySelectorAll(selector)].map(node=>node.getBoundingClientRect())}));
+ const overlaps=groups.some((group,i)=>groups.slice(i+1).some(other=>group.boxes.some(a=>other.boxes.some(b=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top))));
+ if(overlaps)$('layoutNotice').textContent+=' パーツが重なっています。配置を調整してください。';
+}
+function setLayoutOffset(group,x,y){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return;
+ const frame=$('videoPreview'),box=frame.getBoundingClientRect();
+ const parts=[...frame.querySelectorAll(LAYOUT_SELECTORS[group])];
+ const positions=parts.map(node=>{node.style.translate='none';return node.getBoundingClientRect()});
+ if(positions.length&&frame.clientWidth&&frame.clientHeight){
+  x=Math.max((box.left+frame.clientLeft-Math.min(...positions.map(p=>p.left)))/frame.clientWidth,Math.min(x,(box.left+frame.clientLeft+frame.clientWidth-Math.max(...positions.map(p=>p.right)))/frame.clientWidth));
+  y=Math.max((box.top+frame.clientTop-Math.min(...positions.map(p=>p.top)))/frame.clientHeight,Math.min(y,(box.top+frame.clientTop+frame.clientHeight-Math.max(...positions.map(p=>p.bottom)))/frame.clientHeight));
+ }
+ layoutOffsets[group]={x:Math.round(Math.max(-.2,Math.min(.2,x))*1000)/1000,y:Math.round(Math.max(-.2,Math.min(.2,y))*1000)/1000};syncLayoutInputs();applyPreviewOffsets();changed();
+}
+$('layoutPart').onchange=()=>{syncLayoutInputs();applyPreviewOffsets()};
+for(const id of ['layoutX','layoutY'])$(id).onchange=()=>setLayoutOffset($('layoutPart').value,Number($('layoutX').value)/100,Number($('layoutY').value)/100);
+$('resetLayoutPart').onclick=()=>{delete layoutOffsets[$('layoutPart').value];syncLayoutInputs();applyPreviewOffsets();changed()};
+$('resetLayout').onclick=()=>{layoutOffsets={};syncLayoutInputs();applyPreviewOffsets();changed()};
+$('layoutControls').ontoggle=applyPreviewOffsets;
+let draggingLayout=null;
+$('videoPreview').addEventListener('pointerdown',event=>{
+ if(!$('layoutControls').open||$('videoLayout').value==='simple')return;
+ const node=event.target.closest('[data-layout-group]');if(!node)return;
+ event.preventDefault();const group=node.dataset.layoutGroup;$('layoutPart').value=group;syncLayoutInputs();
+ draggingLayout={group,x:event.clientX,y:event.clientY,offset:{x:0,y:0,...layoutOffsets[group]}};
+ $('videoPreview').setPointerCapture(event.pointerId);applyPreviewOffsets();
+});
+$('videoPreview').addEventListener('pointermove',event=>{
+ if(!draggingLayout)return;const d=draggingLayout,frame=$('videoPreview');
+ setLayoutOffset(d.group,d.offset.x+(event.clientX-d.x)/frame.clientWidth,d.offset.y+(event.clientY-d.y)/frame.clientHeight);
+});
+for(const event of ['pointerup','pointercancel'])$('videoPreview').addEventListener(event,()=>{draggingLayout=null});
+new ResizeObserver(()=>applyPreviewOffsets()).observe($('videoPreview'));

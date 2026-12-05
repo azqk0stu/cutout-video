@@ -80,3 +80,5 @@ body{padding-bottom:var(--player-space,300px)}html{scroll-padding-bottom:var(--p
 .timeline-track{height:63px}.point-sfx{top:49px;background:#a55b0a}
 
 .speaker-review{border-left:3px solid #e5c7d8;padding:8px 12px;margin-bottom:10px;background:#fffafd}.speaker-review p{font-size:12px;margin:6px 0}.review-badge{display:inline-block;border-radius:6px;padding:4px 8px;font-size:12px;background:#fce7f0;color:#8e2459}.review-badge.needs-review{background:#fff1cf;color:#714a00}.speaker-review button{font-size:12px;padding:8px 10px}
+
+#layoutControls{border:1px solid #edbbd1;padding:16px;border-radius:12px;margin:20px 0}#layoutControls[open]~.radio-preview [data-layout-group]{cursor:move;touch-action:none;user-select:none}.layout-selected{outline:2px dashed #8e2459;outline-offset:3px}

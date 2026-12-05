@@ -286,4 +286,32 @@ class BrowserTest(unittest.TestCase):
             self.assertEqual(page.locator('.needs-review').count(),1)
             page.on('dialog',lambda dialog:dialog.accept());browser.close()
 
+    def test_custom_layout_numeric_drag_save_and_reset(self):
+        with sync_playwright() as p, tempfile.TemporaryDirectory() as directory:
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            page=browser.new_page(accept_downloads=True)
+            page.goto('http://127.0.0.1:5189/')
+            project={'version':1,'audio_name':'radio.wav','segments':[{'start':0,'end':4,'text':'会話','speaker':'A'}],'candidates':[{'start':0,'end':4,'title':'候補'}]}
+            page.locator('#project').set_input_files({'name':'analysis.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
+            page.locator('#layoutControls').evaluate('(e)=>e.open=true')
+            page.locator('#layoutPart').select_option('subtitleA')
+            page.locator('#layoutY').fill('5');page.locator('#layoutY').dispatch_event('change')
+            self.assertIn('px',page.locator('.pv-ba').evaluate('(e)=>e.style.translate'))
+            page.locator('#videoPreview').scroll_into_view_if_needed()
+            box=page.locator('.pv-title').bounding_box()
+            page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+            page.mouse.down();page.mouse.move(box['x']+box['width']/2+10,box['y']+box['height']/2+10,steps=3);page.mouse.up()
+            with page.expect_download() as event:page.locator('#saveSession').click()
+            target=Path(directory)/'session.json';event.value.save_as(target)
+            offsets=json.loads(target.read_text())['selection']['layout']['offsets']
+            self.assertAlmostEqual(offsets['subtitleA']['y'],.05)
+            self.assertGreater(offsets['title']['x'],0)
+            page.reload();page.locator('#project').set_input_files(target)
+            page.locator('#layoutControls').evaluate('(e)=>e.open=true')
+            page.locator('#layoutPart').select_option('subtitleA')
+            self.assertEqual(page.locator('#layoutY').input_value(),'5')
+            page.locator('#resetLayout').click()
+            self.assertEqual(page.locator('#layoutY').input_value(),'0')
+            page.on('dialog',lambda dialog:dialog.accept());browser.close()
+
 if __name__=='__main__': unittest.main()
