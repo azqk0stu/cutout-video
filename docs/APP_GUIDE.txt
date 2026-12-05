@@ -8,7 +8,7 @@ Campus Voice はじめに
 2. 次のColabを開き、Googleアカウントで利用します。
    https://colab.research.google.com/github/azqk0stu/cutout-video/blob/@VERSION@/notebooks/campus_voice.ipynb
    同梱campus_voice.ipynbをColabへアップロードしても使えます。
-3. Colabの①準備、②元音声の選択、③解析を順に実行します。
+3. Colabの①準備、②編集画面を保存して元音声をアップロード、③解析を順に実行します。
    無料枠でも利用できますが、GPUの割当・実行時間には制限があります。
    初めてなら③のTEST_SECONDSを180（冒頭3分）にすると確認しやすくなります。
    笑い声検出には追加の時間がかかります。必要に応じてオフにできます。

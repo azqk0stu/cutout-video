@@ -202,7 +202,7 @@ Colabで話者推定すると、短い発話、長い字幕内の話者交代の
 
 ```sh
 python scripts/prepare_notebook.py
-python scripts/package_app.py --version v0.2.0
+python scripts/package_app.py --version v0.2.1
 ```
 
 GitHub Releasesの本文にある「アプリ一式ZIP」リンクを共有してください。リリース添付用サーバーが認証エラーになるため、配布ZIPはdownloads/campus-voice-app.zipへ保存しています。リリース本文はその版のコミットを指す固定リンクにし、READMEは最新版を指します。ZIPは明示したアプリ資産だけを収集し、作業フォルダ内の音声・解析JSON・認証ファイルを収集しません。
