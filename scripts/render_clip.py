@@ -2,6 +2,7 @@
 from scripts.captions import build_caption_events
 from scripts.radio_layout import draw_radio_background, radio_caption_events, radio_speakers
 from scripts.pop_layout import draw_pop_background, pop_caption_events, pop_font_path
+from scripts.bgm import resolve_bgm
 import shutil
 import math
 import subprocess
@@ -13,6 +14,7 @@ def render_clip(audio_path, edit, bgm=None):
     audio_path = Path(audio_path).resolve()
     bgm = str(Path(bgm).resolve()) if bgm else None
     work = Path(tempfile.mkdtemp(prefix='campus-clip-'))
+    bgm = resolve_bgm(edit,bgm,work)
     start,end=float(edit['start']),float(edit['end']); duration=end-start
     assert math.isfinite(duration) and 0<duration<=600
     size={'vertical':(1080,1920),'square':(1080,1080),'landscape':(1920,1080)}[edit['format']]

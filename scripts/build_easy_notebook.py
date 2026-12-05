@@ -3,7 +3,7 @@ import json
 import ast
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-modules=['candidates','speakers','edit_input','captions','speaker_icons','radio_layout','pop_layout','render_clip','pipeline','colab_app']
+modules=['candidates','speakers','edit_input','captions','bgm','speaker_icons','radio_layout','pop_layout','render_clip','pipeline','colab_app']
 # Reuse the existing static editor, with no user content bundled in Git.
 legacy=json.loads((root/'notebooks/campus_voice.ipynb').read_text())
 portable=next(c for c in legacy['cells'] if 'portable-editor' in c.get('metadata',{}).get('tags',[]))

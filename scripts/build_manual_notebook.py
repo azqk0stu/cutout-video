@@ -35,7 +35,7 @@ nb['cells']=[
  md('## ③ 解析する\n**SPEAKER_COUNT（出演人数）**は「不明（自動推定）」または分かっている人数を選択。自動推定は誤ることがあるためHTMLで確認してください。固有名詞（VOCABULARY）を設定して実行。autoはGPUならlarge-v3-turbo、CPUならsmall。精度優先ならGPUでlarge-v3を選べます。文字起こし・話者推定・候補作成をまとめて行います。RUN_LAUGHTER_DETECTIONは笑い声検出（時間がかかります）。結果はHTMLで確認してください。解析範囲は **0＝全編／180＝冒頭3分**。完了するとanalysis.jsonがダウンロードされます。'),
  code('③ 音声から候補を作る',settings+'\n'+analysis,['analysis']),
  md('## HTMLで編集する\nここでColabからPCの編集画面へ移ります。\n\n1. ②で保存した **campus-voice-editor.html** を開く。\n2. **analysis.json** と **元MP3** を読み込む。\n3. 要約・選出理由を見て試聴し、範囲・字幕・話者名を修正。\n4. **「Colab用の編集JSONを保存」** でclip-edit.jsonを取得。\n\n再開用には「作業全体を保存」も押してください。'),
- md('## ④ 編集データを選ぶ\nHTMLで保存した **clip-edit.json** を選択。BGMを付ける場合は、BGM音声も一緒に選びます。analysis.jsonや作業全体のJSONはここでは使いません。'),
+ md('## ④ 編集データを選ぶ\nHTMLで保存した **clip-edit.json** を選択。同梱BGMなら編集JSONだけでOK。「自分のBGM」の場合は、その音声も一緒に選びます。analysis.jsonや作業全体のJSONはここでは使いません。'),
  code('④ 編集JSONと任意のBGMを選ぶ',text(11),['edit-upload']),
  md('## ⑤ 動画を作る\n実行して完成MP4を保存します。**2本目はHTMLで別の範囲を編集し、④⑤だけ繰り返します。**'),
  code('⑤ MP4を作って保存',text(13),['render']),

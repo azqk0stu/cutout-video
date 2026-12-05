@@ -2,6 +2,14 @@
 
 更新日: 2026-12-04（日本時間）
 
+## 2026-12-05 選べる無料BGM
+
+scripts/bgm.pyで外部サンプルなしのオリジナルループ3種類を合成（pop/cafe/ambient）。試聴MP3をweb/bgmへ、無料利用・改変・再配布/クレジット任意の案内も同梱。単体HTMLへMP3をbase64埋め込み、Cloudflareパッケージにも含める。CSPのmedia-srcにdata追加。
+
+HTMLでBGMなし/3種類/自分の音源、単独試聴、音量を設定。元音声とBGM試聴の同時再生を避ける。selection.bgmにmode=none/builtin/custom、idまたはfilenameを保存し作業再開にも対応。手持ち音源のバイトは保存せず、再開時の試聴は再選択。Colab④は同梱ならJSONのみ、customなら音声も要求。⑤のresolve_bgmが同梱曲を生成し既存ミックスへ渡す。旧JSONは従来どおりアップロードBGMを使用。none/builtinを選んだ場合は余分なアップロードBGMを使わない。
+
+3種類の同梱BGMで合成音声からMP4生成を確認。Chromiumで試聴メタデータ、選択の保存再開、自分の音源設定を確認。実Colabでの通し実行と実ラジオとの音量バランスは未検証。次は編集ポイント・笑いポイントを再生バーに表示。
+
 ## 2026-12-05 音声から笑い声候補を字幕化
 
 scripts/laughter.pyを追加。MIT/ast-finetuned-audioset-10-10-0.4593の6種類のlaughter系ラベルをsigmoidで判定、4秒窓/2秒刻み、閾値0.5で重なる窓を統合。HFの実configでラベル名を確認済み。CPU推論、PCM memmapで全編波形のRAM保持を避ける。Colab③にRUN_LAUGHTER_DETECTION（既定True）追加、失敗時は型を案内し文字起こしのJSON保存を続行。実モデル推論と実Colab・実音声の精度は未検証。

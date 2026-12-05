@@ -1,6 +1,7 @@
 import {validateProject,exportEdit,exportSubtitles} from './model.js';
 const $=id=>document.getElementById(id);
 let project,url,stopAt,dirty=false;
+let bgmUrl=null,customBgmName='';
 function status(message){$('status').textContent=message}
 function changed(){dirty=true;$('saveState').textContent='未保存の変更があります'}
 function range(start,end){$('start').value=start;$('end').value=end;renderSegments();updateDuration()}
@@ -38,6 +39,10 @@ function loadProject(p,selection){
   renderCandidates();renderSpeakers();
   const c=selection||project.candidates[0]||{start:project.segments[0].start,end:Math.min(project.segments.at(-1).end,project.segments[0].start+60)};
   range(c.start,c.end);$('title').value=c.title||'';$('volume').value=c.bgm_volume??0.12;$('format').value=c.format||'vertical';
+  const bgm=c.bgm;customBgmName=bgm?.filename||'';$('customBgmFile').value='';
+  if(bgmUrl)URL.revokeObjectURL(bgmUrl);bgmUrl=null;
+  $('bgmChoice').value=bgm?.mode==='builtin'?bgm.id:(bgm?.mode==='custom'||(!bgm&&selection)?'custom':'none');
+  if(!$('bgmChoice').value)$('bgmChoice').value='none';updateBgmPreview();
   const layout=c.layout||{};
   $('videoLayout').value=layout.preset||'radio-pop';$('programName').value=layout.program_name||'';$('episodeDate').value=layout.episode_date||'';
   renderLayoutSpeakers(layout.speaker_order);renderVideoPreview();
@@ -77,13 +82,13 @@ async function listen(context=false){
 }
 $('listen').onclick=()=>listen();$('context').onclick=()=>listen(true);
 $('audio').ontimeupdate=()=>{if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
-function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean),speaker_icons:Object.fromEntries(Object.entries(project.speaker_icons||{}).filter(([name])=>edit.segments.some(s=>(s.speaker||'話者')===name)||[$('speakerA').value,$('speakerB').value].includes(name)))};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
+function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;const bgm=$('bgmChoice').value;edit.bgm=bgm==='none'?{mode:'none'}:(bgm==='custom'?{mode:'custom',filename:customBgmName}:{mode:'builtin',id:bgm});edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean),speaker_icons:Object.fromEntries(Object.entries(project.speaker_icons||{}).filter(([name])=>edit.segments.some(s=>(s.speaker||'話者')===name)||[$('speakerA').value,$('speakerB').value].includes(name)))};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
 function download(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('download').onclick=()=>{try{download(selection(),'clip-edit.json');status('Colab用の編集JSONを保存しました。再編集用には「作業全体を保存」も使ってください。')}catch(e){status(e.message)}};
 $('saveSession').onclick=()=>{try{download({kind:'campus-voice-session',version:1,project,selection:selection()},'campus-voice-session.json');dirty=false;$('saveState').textContent='作業を保存しました';status('作業全体を保存しました。次回はこのJSONと元音声を読み込むと再開できます。')}catch(e){status(e.message)}};
 $('clear').onclick=()=>{
   if(dirty&&!confirm('未保存の編集を破棄して消去しますか？'))return;
-  project=null;dirty=false;stopAt=null;$('editor').hidden=true;$('audio').pause();$('audio').removeAttribute('src');$('audio').load();$('playingFile').textContent='元音声を選択してください';
+  $('bgmPreview').pause();if(bgmUrl)URL.revokeObjectURL(bgmUrl);bgmUrl=null;customBgmName='';$('customBgmFile').value='';$('bgmChoice').value='none';updateBgmPreview();project=null;dirty=false;stopAt=null;$('editor').hidden=true;$('audio').pause();$('audio').removeAttribute('src');$('audio').load();$('playingFile').textContent='元音声を選択してください';
   if(url)URL.revokeObjectURL(url);url=null;$('project').value='';$('audioFile').value='';$('candidates').replaceChildren();$('segments').replaceChildren();
   status('読み込んだデータを消去しました。端末に保存済みのファイルは別途削除してください。');
 };
@@ -221,3 +226,20 @@ function skipAudio(seconds){
 }
 $('skipBack').onclick=()=>skipAudio(-10);
 $('skipForward').onclick=()=>skipAudio(10);
+
+function updateBgmPreview(){
+ const choice=$('bgmChoice').value,preview=$('bgmPreview');preview.pause();preview.removeAttribute('src');
+ $('customBgmLabel').hidden=choice!=='custom';
+ const source=choice==='custom'?bgmUrl:$('bgmChoice').selectedOptions[0]?.dataset.preview;
+ preview.hidden=!source;if(source)preview.src=source;else preview.load();
+ preview.volume=Math.max(0,Math.min(1,Number($('volume').value)||0));
+ $('bgmHint').textContent=choice==='none'?'BGMは付けません。':choice==='custom'?(customBgmName?customBgmName+'：動画生成時に同じ音源をColab④で選んでください。':'自分のBGMを選ぶと試聴できます。動画生成時にもColab④で音源を選びます。'):'同梱BGMです。Colabで自動生成するため、BGMのアップロードは不要です。試聴はBGM単独です。';
+}
+$('bgmChoice').onchange=()=>{updateBgmPreview();if(project)changed()};
+$('customBgmFile').onchange=event=>{
+ const file=event.target.files[0];if(!file)return;
+ if(bgmUrl)URL.revokeObjectURL(bgmUrl);bgmUrl=URL.createObjectURL(file);customBgmName=file.name;updateBgmPreview();if(project)changed();
+};
+$('volume').addEventListener('input',()=>{$('bgmPreview').volume=Math.max(0,Math.min(1,Number($('volume').value)||0))});
+$('bgmPreview').addEventListener('play',()=>{$('audio').pause();stopAt=null});
+$('audio').addEventListener('play',()=>{$('bgmPreview').pause()});
