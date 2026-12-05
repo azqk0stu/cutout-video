@@ -48,7 +48,7 @@ $('audioFile').onchange=e=>{
   const file=e.target.files[0];if(!file)return;
   if(project&&file.name!==project.audio_name){status(`元音声は「${project.audio_name}」を選んでください。`);e.target.value='';return}
   $('audio').pause();stopAt=null;if(url)URL.revokeObjectURL(url);
-  url=URL.createObjectURL(file);$('audio').src=url;status('音声を読み込みました。候補の前後を確認してください。');
+  url=URL.createObjectURL(file);$('audio').src=url;$('playingFile').textContent=file.name;status('音声を読み込みました。候補の前後を確認してください。');
 };
 for(const id of ['start','end'])$(id).onchange=()=>{renderSegments();updateDuration();changed()};
 for(const id of ['title','volume','format','videoLayout','programName','episodeDate','speakerA','speakerB'])$(id).oninput=()=>{changed();renderVideoPreview()};
@@ -70,7 +70,7 @@ $('download').onclick=()=>{try{download(selection(),'clip-edit.json');status('Co
 $('saveSession').onclick=()=>{try{download({kind:'campus-voice-session',version:1,project,selection:selection()},'campus-voice-session.json');dirty=false;$('saveState').textContent='作業を保存しました';status('作業全体を保存しました。次回はこのJSONと元音声を読み込むと再開できます。')}catch(e){status(e.message)}};
 $('clear').onclick=()=>{
   if(dirty&&!confirm('未保存の編集を破棄して消去しますか？'))return;
-  project=null;dirty=false;stopAt=null;$('editor').hidden=true;$('audio').pause();$('audio').removeAttribute('src');$('audio').load();
+  project=null;dirty=false;stopAt=null;$('editor').hidden=true;$('audio').pause();$('audio').removeAttribute('src');$('audio').load();$('playingFile').textContent='元音声を選択してください';
   if(url)URL.revokeObjectURL(url);url=null;$('project').value='';$('audioFile').value='';$('candidates').replaceChildren();$('segments').replaceChildren();
   status('読み込んだデータを消去しました。端末に保存済みのファイルは別途削除してください。');
 };
