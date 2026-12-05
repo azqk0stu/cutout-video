@@ -46,7 +46,7 @@ def fit_text(text,box,path,maximum,minimum=16):
 
 
 def radio_speakers(edit):
-    names=list(dict.fromkeys(str(s.get('speaker','')).strip() or '話者' for s in edit['segments']))
+    names=list(dict.fromkeys(str(s.get('speaker','')).strip() or '話者' for s in edit['segments'] if not s.get('event')))
     preferred=edit.get('layout',{}).get('speaker_order',[])
     ordered=[str(name) for name in preferred if name]
     ordered=list(dict.fromkeys(ordered+names))
@@ -104,7 +104,7 @@ def radio_caption_events(edit,width,height,roster):
     def color(hex_value):return '&H'+hex_value[5:7]+hex_value[3:5]+hex_value[1:3]+'&'
     def event(a,b,layer,tags,body):
         events.append(f'Dialogue: {layer},{ass_time(a)},{ass_time(b)},Default,,0,0,0,,{{{tags}}}{body}')
-    for a,b,groups in caption_groups(edit['segments'],edit['start'],edit['end']):
+    for a,b,groups in caption_groups([s for s in edit['segments'] if not s.get('event')],edit['start'],edit['end']):
         for name,text in groups:
             name=name or '話者';i=roster.index(name);accent=colors['accent_a' if i==0 else 'accent_b'];fill=colors['fill_a' if i==0 else 'fill_b']
             x0,y0,x1,y1=geo['boxes'][i];x=x0*width;y=y0*height;w=(x1-x0)*width;h=(y1-y0)*height;r=min(width,height)*.045

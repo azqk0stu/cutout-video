@@ -17,7 +17,7 @@ cell = {'cell_type':'code','metadata':{'tags':['portable-editor']},'execution_co
 nb['cells'] = [c for c in nb['cells'] if 'portable-editor' not in c.get('metadata',{}).get('tags',[])]
 nb['cells'].insert(2,cell)
 # Keep the ranking implementation executable without repository downloads in Colab.
-algorithm = (root / 'scripts/candidates.py').read_text()
+algorithm = (root / 'scripts/candidates.py').read_text() + '\n' + (root / 'scripts/laughter.py').read_text()
 for candidate_cell in nb['cells']:
     if 'candidate-ranking' in candidate_cell.get('metadata', {}).get('tags', []):
         source = ''.join(candidate_cell['source'])

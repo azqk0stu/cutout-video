@@ -160,4 +160,19 @@ class BrowserTest(unittest.TestCase):
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
             page.on('dialog',lambda dialog:dialog.accept());browser.close()
 
+    def test_laughter_review_and_delete(self):
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            page=browser.new_page()
+            page.goto('http://127.0.0.1:5189/')
+            project={'version':1,'audio_name':'radio.wav','segments':[{'start':0,'end':4,'text':'会話','speaker':'A'},{'start':1,'end':3,'text':'(笑い声)','speaker':'','event':'laughter','needs_review':True}],'candidates':[{'start':0,'end':4,'title':'候補'}]}
+            page.locator('#project').set_input_files({'name':'analysis.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
+            self.assertIn('要確認',page.locator('.laughter-notice').inner_text())
+            self.assertNotIn('話者',page.locator('#speakerA').inner_text())
+            page.get_by_role('button',name='笑い声を確認済みにする').click()
+            self.assertIn('確認済み',page.locator('.laughter-notice').inner_text())
+            page.get_by_role('button',name='この笑い声字幕を削除').click()
+            self.assertEqual(page.locator('.laughter-notice').count(),0)
+            page.on('dialog',lambda dialog:dialog.accept());browser.close()
+
 if __name__=='__main__': unittest.main()

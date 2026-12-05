@@ -46,6 +46,13 @@ def render_clip(audio_path, edit, bgm=None):
         lines=radio_caption_events(edit,w,h,roster)
     else:
         lines=build_caption_events(edit['segments'],start,end)
+    if preset in ('radio-purple','radio-pop'):
+        sound_events=[s for s in edit['segments'] if s.get('event')]
+        for line in build_caption_events(sound_events,start,end):
+            position=r'{\an5\pos('+str(w//2)+','+str(round(h*(.70 if preset=='radio-pop' else .86)))+r')\fs38}'
+            fields=line.split(',',9)
+            fields[9]=position+fields[9]
+            lines.append(','.join(fields))
     (work / 'captions.ass').write_text(header+'\n'.join(lines),encoding='utf-8')
     cmd=['ffmpeg','-y','-f','lavfi','-i',f'color=c=0x173e35:s={w}x{h}:r=30:d={duration}', '-ss',str(start),'-t',str(duration),'-i',str(audio_path)]
     if preset in ('radio-purple','radio-pop'):

@@ -17,7 +17,20 @@ function renderSegments(){
     const speaker=document.createElement('input');speaker.placeholder='話者名（任意）';speaker.setAttribute('aria-label','話者名');speaker.value=s.speaker||'';
     speaker.oninput=()=>{s.speaker=speaker.value;changed()};speaker.onchange=()=>{renderLayoutSpeakers();renderVideoPreview()};
     const text=document.createElement('textarea');text.setAttribute('aria-label',`${s.start.toFixed(1)}秒の字幕`);text.value=s.text;
-    text.oninput=()=>{s.text=text.value;changed();renderVideoPreview()};box.append(time,speaker,text);root.append(box);
+    text.oninput=()=>{s.text=text.value;changed();renderVideoPreview()};box.append(time,speaker,text);
+    if(s.event==='laughter'){
+      speaker.hidden=true;
+      const notice=document.createElement('p');notice.textContent=s.needs_review?'笑い声の検出候補・要確認（話者は未判定）':'笑い声・確認済み';notice.className='laughter-notice';box.prepend(notice);
+      const row=document.createElement('div');row.className='row';
+      for(const key of ['start','end']){
+        const label=document.createElement('label');label.textContent=key==='start'?'笑い声の開始（秒）':'笑い声の終了（秒）';
+        const input=document.createElement('input');input.type='number';input.min='0';input.step='0.1';input.value=s[key];
+        input.onchange=()=>{const value=Number(input.value);if(!Number.isFinite(value)||value<0||(key==='start'?value>=s.end:value<=s.start)){input.value=s[key];status('笑い声の開始・終了時刻を確認してください');return}s[key]=value;changed();renderSegments()};label.append(input);row.append(label);
+      }
+      const confirm=document.createElement('button');confirm.className='secondary';confirm.textContent='笑い声を確認済みにする';confirm.onclick=()=>{s.needs_review=false;changed();renderSegments()};
+      const remove=document.createElement('button');remove.className='secondary';remove.textContent='この笑い声字幕を削除';remove.onclick=()=>{project.segments=project.segments.filter(item=>item!==s);changed();renderSegments();renderVideoPreview()};box.append(row,confirm,remove);
+    }
+    root.append(box);
   }
 }
 function loadProject(p,selection){
@@ -127,7 +140,7 @@ function renderSpeakers(){
 }
 
 function renderLayoutSpeakers(preferred){
-  const names=[...new Set(project.segments.map(s=>s.speaker||'話者'))];
+  const names=[...new Set(project.segments.filter(s=>!s.event).map(s=>s.speaker||'話者'))];
   const previous=preferred||[$('speakerA').value,$('speakerB').value];
   const assigned=[];
   for(const [i,id] of ['speakerA','speakerB'].entries()){

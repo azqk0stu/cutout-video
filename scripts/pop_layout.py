@@ -114,7 +114,7 @@ def pop_caption_events(edit,width,height,roster):
     geo=pop_geometry(width,height);font=pop_font_path();events=[];scale=min(width,height)
     def event(a,b,layer,tags,body):events.append(f'Dialogue: {layer},{ass_time(a)},{ass_time(b)},Default,,0,0,0,,{{{tags}}}{body}')
     def color(value):return '&H'+value[5:7]+value[3:5]+value[1:3]+'&'
-    for a,b,groups in caption_groups(edit['segments'],edit['start'],edit['end']):
+    for a,b,groups in caption_groups([s for s in edit['segments'] if not s.get('event')],edit['start'],edit['end']):
         for speaker,text in groups:
             i=roster.index(speaker or '話者');x0,y0,x1,y1=geo['boxes'][i]
             x=x0*width;y=y0*height;w=(x1-x0)*width;h=(y1-y0)*height;slant=width*.045;tail=height*.020

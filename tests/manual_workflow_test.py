@@ -17,7 +17,7 @@ class ManualWorkflowTests(unittest.TestCase):
         codes=[c for c in nb['cells'] if c['cell_type']=='code']
         self.assertEqual(len(codes),5)
         source=''.join(next(c['source'] for c in codes if 'analysis' in c['metadata']['tags']))
-        source=source.replace('RUN_SPEAKER_DIARIZATION = True','RUN_SPEAKER_DIARIZATION = False').replace('USE_TOPIC_ANALYSIS = True','USE_TOPIC_ANALYSIS = False').replace('CANDIDATE_COUNT = 10','CANDIDATE_COUNT = 5')
+        source=source.replace('RUN_LAUGHTER_DETECTION = True','RUN_LAUGHTER_DETECTION = False').replace('RUN_SPEAKER_DIARIZATION = True','RUN_SPEAKER_DIARIZATION = False').replace('USE_TOPIC_ANALYSIS = True','USE_TOPIC_ANALYSIS = False').replace('CANDIDATE_COUNT = 10','CANDIDATE_COUNT = 5')
         options_used=[]
         class Model:
             def __init__(self,*args,**kwargs):pass
