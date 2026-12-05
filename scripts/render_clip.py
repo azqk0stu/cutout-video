@@ -3,6 +3,7 @@ from scripts.captions import build_caption_events
 from scripts.radio_layout import draw_radio_background, radio_caption_events, radio_speakers
 from scripts.pop_layout import draw_pop_background, pop_caption_events, pop_font_path
 from scripts.bgm import resolve_bgm
+from scripts.sfx import build_sfx_track
 import shutil
 import math
 import subprocess
@@ -59,10 +60,19 @@ def render_clip(audio_path, edit, bgm=None):
     cmd=['ffmpeg','-y','-f','lavfi','-i',f'color=c=0x173e35:s={w}x{h}:r=30:d={duration}', '-ss',str(start),'-t',str(duration),'-i',str(audio_path)]
     if preset in ('radio-purple','radio-pop'):
         cmd=['ffmpeg','-y','-loop','1','-framerate','30','-i','background.png','-ss',str(start),'-t',str(duration),'-i',str(audio_path)]
+    filters=[];mix=['[1:a]'];next_input=2
     if bgm:
         volume=float(edit.get('bgm_volume',0.12)); assert 0<=volume<=1
-        cmd+=['-stream_loop','-1','-i',bgm,'-filter_complex',f'[2:a]volume={volume},afade=t=in:d=1,afade=t=out:st={max(0,duration-1)}:d=1[bg];[1:a][bg]amix=inputs=2:duration=first:normalize=0[a]','-map','0:v','-map','[a]']
-    else: cmd+=['-map','0:v','-map','1:a']
+        cmd+=['-stream_loop','-1','-i',bgm]
+        filters.append(f'[{next_input}:a]volume={volume},afade=t=in:d=1,afade=t=out:st={max(0,duration-1)}:d=1[bg]')
+        mix.append('[bg]');next_input+=1
+    effects=build_sfx_track(edit.get('sfx',[]),start,end,work/'effects.wav')
+    if effects:
+        cmd+=['-i',str(effects)];mix.append(f'[{next_input}:a]')
+    if len(mix)>1:
+        filters.append(''.join(mix)+f'amix=inputs={len(mix)}:duration=first:normalize=0[a]')
+        cmd+=['-filter_complex',';'.join(filters),'-map','0:v','-map','[a]']
+    else:cmd+=['-map','0:v','-map','1:a']
     cmd+=['-vf','ass=captions.ass:fontsdir=.','-t',str(duration),'-c:v','libx264','-preset','fast','-threads','2','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart','clip.mp4']
     subprocess.run(cmd,check=True,cwd=work,capture_output=True)
     return work / 'clip.mp4'

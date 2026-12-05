@@ -13,3 +13,8 @@ transcript-checkpoint.json
 !web/bgm/pop.mp3
 !web/bgm/cafe.mp3
 !web/bgm/ambient.mp3
+
+# Original bundled sound effect previews only.
+!web/sfx/ping.wav
+!web/sfx/pop.wav
+!web/sfx/drum.wav

@@ -2,6 +2,8 @@ import {validateProject,exportEdit,exportSubtitles} from './model.js';
 const $=id=>document.getElementById(id);
 let project,url,stopAt,dirty=false;
 let bgmUrl=null,customBgmName='';
+const SFX_LENGTHS={ping:.8,pop:.35,drum:.65},SFX_NAMES={ping:'キラッ',pop:'ポン',drum:'ドン'};
+const activeSfx=new Set();let lastSfxTime=0,sfxFrame=null,playedSfx=new WeakSet();
 function status(message){$('status').textContent=message}
 function changed(){renderTimeline();dirty=true;$('saveState').textContent='未保存の変更があります'}
 function range(start,end){$('start').value=start;$('end').value=end;renderSegments();updateDuration()}
@@ -35,7 +37,7 @@ function renderSegments(){
   }
 }
 function loadProject(p,selection){
-  project=validateProject(p);project.markers=project.markers||[];renderMarkerList();project.speaker_icons=Object.assign(Object.create(null),p.speaker_icons||{},selection?.layout?.speaker_icons||{});$('editor').hidden=false;
+  project=validateProject(p);project.markers=project.markers||[];project.sfx=project.sfx||[];stopSfx();renderMarkerList();renderSfxList();project.speaker_icons=Object.assign(Object.create(null),p.speaker_icons||{},selection?.layout?.speaker_icons||{});$('editor').hidden=false;
   renderCandidates();renderSpeakers();
   const c=selection||project.candidates[0]||{start:project.segments[0].start,end:Math.min(project.segments.at(-1).end,project.segments[0].start+60)};
   range(c.start,c.end);$('title').value=c.title||'';$('volume').value=c.bgm_volume??0.12;$('format').value=c.format||'vertical';
@@ -81,14 +83,14 @@ async function listen(context=false){
   }catch(e){status(e.message)}
 }
 $('listen').onclick=()=>listen();$('context').onclick=()=>listen(true);
-$('audio').ontimeupdate=()=>{updateTimelineClock();if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
+$('audio').ontimeupdate=()=>{updateTimelineClock();if($('livePreview').checked)renderVideoPreview();if(stopAt&&$('audio').currentTime>=stopAt){$('audio').pause();stopAt=null}};
 function selection(){const edit=exportEdit(project,+$('start').value,+$('end').value,project.segments,+$('volume').value,$('format').value);edit.title=$('title').value;const bgm=$('bgmChoice').value;edit.bgm=bgm==='none'?{mode:'none'}:(bgm==='custom'?{mode:'custom',filename:customBgmName}:{mode:'builtin',id:bgm});edit.layout={preset:$('videoLayout').value,program_name:$('programName').value,episode_date:$('episodeDate').value,speaker_order:[$('speakerA').value,$('speakerB').value].filter(Boolean),speaker_icons:Object.fromEntries(Object.entries(project.speaker_icons||{}).filter(([name])=>edit.segments.some(s=>(s.speaker||'話者')===name)||[$('speakerA').value,$('speakerB').value].includes(name)))};if(edit.layout.preset!=='simple'&&edit.layout.speaker_order.length===2&&edit.layout.speaker_order[0]===edit.layout.speaker_order[1])throw Error('左右には別の話者を選択してください');return edit}
 function download(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('download').onclick=()=>{try{download(selection(),'clip-edit.json');status('Colab用の編集JSONを保存しました。再編集用には「作業全体を保存」も使ってください。')}catch(e){status(e.message)}};
 $('saveSession').onclick=()=>{try{download({kind:'campus-voice-session',version:1,project,selection:selection()},'campus-voice-session.json');dirty=false;$('saveState').textContent='作業を保存しました';status('作業全体を保存しました。次回はこのJSONと元音声を読み込むと再開できます。')}catch(e){status(e.message)}};
 $('clear').onclick=()=>{
   if(dirty&&!confirm('未保存の編集を破棄して消去しますか？'))return;
-  $('bgmPreview').pause();if(bgmUrl)URL.revokeObjectURL(bgmUrl);bgmUrl=null;customBgmName='';$('customBgmFile').value='';$('bgmChoice').value='none';updateBgmPreview();project=null;dirty=false;stopAt=null;$('editor').hidden=true;$('audio').pause();$('audio').removeAttribute('src');$('audio').load();$('playingFile').textContent='元音声を選択してください';
+  stopSfx();$('sfxList').replaceChildren();$('bgmPreview').pause();if(bgmUrl)URL.revokeObjectURL(bgmUrl);bgmUrl=null;customBgmName='';$('customBgmFile').value='';$('bgmChoice').value='none';updateBgmPreview();project=null;dirty=false;stopAt=null;$('editor').hidden=true;$('audio').pause();$('audio').removeAttribute('src');$('audio').load();$('playingFile').textContent='元音声を選択してください';
   if(url)URL.revokeObjectURL(url);url=null;$('project').value='';$('audioFile').value='';$('candidates').replaceChildren();$('segments').replaceChildren();renderTimeline();renderMarkerList();
   status('読み込んだデータを消去しました。端末に保存済みのファイルは別途削除してください。');
 };
@@ -168,7 +170,7 @@ function renderVideoPreview(){
     if(project.speaker_icons?.[name]){const image=document.createElement('img');image.alt=name+'のアイコン';image.src=project.speaker_icons[name];avatar.append(image);avatar.classList.add('has-image')}
     $('icon'+(i?'B':'A')).disabled=!name;$('removeIcon'+(i?'B':'A')).disabled=!project.speaker_icons?.[name];
     $('pvName'+(i?'B':'A')).textContent=name||'—';
-    $('pvText'+(i?'B':'A')).textContent=selected.find(s=>(s.speaker||'話者')===name)?.text||'ここに字幕が表示されます';
+    $('pvText'+(i?'B':'A')).textContent=($('livePreview').checked?selected.filter(s=>!s.event&&s.start<=$('audio').currentTime&&s.end>$('audio').currentTime).filter(s=>(s.speaker||'話者')===name).map(s=>s.text).join(' '):selected.find(s=>!s.event&&(s.speaker||'話者')===name)?.text)||($('livePreview').checked?'…':'ここに字幕が表示されます');
   }
   $('pvProgram').textContent=$('programName').value||'Campus Voice';$('pvDate').textContent=$('episodeDate').value||'日程未設定';$('pvRange').textContent=`${clock(+$('start').value)}〜${clock(+$('end').value)}`;
 }
@@ -273,6 +275,7 @@ function renderTimeline(){
   }
   point(+$('start').value,+$('end').value,'point-range',`切り抜き開始 ${clock(+$('start').value)}`);
   for(const s of project.segments.filter(s=>s.event==='laughter'))point(s.start,s.end,'point-laughter',`笑い声 ${clock(s.start)}${s.needs_review?'・要確認':''}`);
+  for(const e of project.sfx||[])point(e.time,e.time+SFX_LENGTHS[e.id],'point-sfx',`効果音 ${clock(e.time)}：${SFX_NAMES[e.id]}`);
   for(const m of project.markers||[])point(m.time,m.time,'point-note',`編集メモ ${clock(m.time)}：${m.label}`);
  }
  updateTimelineClock();
@@ -296,3 +299,47 @@ $('timelineSeek').oninput=event=>seekToPoint(Number(event.target.value));
 for(const event of ['loadedmetadata','emptied','error'])$('audio').addEventListener(event,renderTimeline);
 new ResizeObserver(entries=>{document.documentElement.style.setProperty('--player-space',Math.ceil(entries[0].target.getBoundingClientRect().height+24)+'px')}).observe(document.querySelector('.audio-dock'));
 renderTimeline();
+
+function stopSfx(){for(const sound of activeSfx){sound.pause();sound.src=''}activeSfx.clear()}
+function playSfx(id,volume){
+ const source=document.querySelector(`[data-sfx="${id}"]`)?.dataset.source;if(!source)return;
+ const sound=new Audio(source);sound.volume=volume;activeSfx.add(sound);
+ sound.onended=()=>activeSfx.delete(sound);sound.onerror=()=>activeSfx.delete(sound);
+ sound.play().catch(()=>{activeSfx.delete(sound);$('sfxStatus').textContent='効果音の試聴を開始できませんでした。もう一度ボタンを押してください。'});
+}
+for(const pad of document.querySelectorAll('[data-sfx]'))pad.onclick=()=>{
+ const volume=Number($('sfxVolume').value),id=pad.dataset.sfx;
+ if(!Number.isFinite(volume)||volume<0||volume>1){$('sfxStatus').textContent='音量は0〜1にしてください';return}
+ if($('recordSfx').checked){
+  if(!project||!Number.isFinite($('audio').duration)){$('sfxStatus').textContent='先に元音声を読み込んでください。試聴だけなら配置のチェックを外してください。';return}
+  if(project.sfx.length>=500){$('sfxStatus').textContent='効果音は500件までです';return}
+  const time=Number($('audio').currentTime.toFixed(3));const effect={id,time,volume};project.sfx.push(effect);playedSfx.add(effect);project.sfx.sort((a,b)=>a.time-b.time);changed();renderSfxList();
+  $('sfxStatus').textContent=`${clock(time)}に「${SFX_NAMES[id]}」を追加しました。`+(time<+$('start').value||time>=+$('end').value?'現在の切り抜き範囲外なので、この動画には入りません。':'');
+ }
+ playSfx(id,volume);
+};
+function renderSfxList(){
+ const root=$('sfxList');root.replaceChildren();
+ if(!project?.sfx?.length){root.textContent='効果音はまだありません。';return}
+ for(const effect of project.sfx){
+  const row=document.createElement('div');row.className='sfx-event';
+  const heading=document.createElement('strong');heading.textContent=SFX_NAMES[effect.id];
+  const timeLabel=document.createElement('label');timeLabel.textContent='元音声の位置（秒）';const time=document.createElement('input');time.type='number';time.min='0';time.step='0.01';time.value=effect.time;time.onchange=()=>{const value=Number(time.value);if(!Number.isFinite(value)||value<0){time.value=effect.time;return}effect.time=value;changed()};timeLabel.append(time);
+  const volumeLabel=document.createElement('label');volumeLabel.textContent='音量';const volume=document.createElement('input');volume.type='number';volume.min='0';volume.max='1';volume.step='0.05';volume.value=effect.volume;volume.onchange=()=>{const value=Number(volume.value);if(!Number.isFinite(value)||value<0||value>1){volume.value=effect.volume;return}effect.volume=value;changed()};volumeLabel.append(volume);
+  const preview=document.createElement('button');preview.className='secondary';preview.type='button';preview.textContent='音だけ試聴';preview.onclick=()=>playSfx(effect.id,effect.volume);
+  const jump=document.createElement('button');jump.className='secondary';jump.type='button';jump.textContent='この位置へ';jump.onclick=()=>seekToPoint(effect.time);
+  const remove=document.createElement('button');remove.className='secondary';remove.type='button';remove.textContent='効果音を削除';remove.onclick=()=>{project.sfx=project.sfx.filter(e=>e!==effect);changed();renderSfxList()};
+  row.append(heading,timeLabel,volumeLabel,preview,jump,remove);root.append(row);
+ }
+}
+function tickSfx(){
+ const audio=$('audio');if(audio.paused)return;
+ const now=audio.currentTime;
+ if(now>=lastSfxTime&&now-lastSfxTime<.5){
+  for(const effect of project?.sfx||[])if(effect.time>=lastSfxTime&&effect.time<now&&!playedSfx.has(effect)){playedSfx.add(effect);playSfx(effect.id,effect.volume);}
+ }
+ lastSfxTime=now;sfxFrame=requestAnimationFrame(tickSfx);
+}
+$('audio').addEventListener('play',()=>{cancelAnimationFrame(sfxFrame);playedSfx=new WeakSet();lastSfxTime=$('audio').currentTime-.001;sfxFrame=requestAnimationFrame(tickSfx)});
+for(const event of ['pause','seeking','emptied'])$('audio').addEventListener(event,()=>{stopSfx();playedSfx=new WeakSet();lastSfxTime=$('audio').currentTime});
+$('livePreview').onchange=renderVideoPreview;

@@ -19,3 +19,10 @@ test('他ソフト用字幕は選択開始を0秒にそろえ同時発話を残�
  assert.match(text,/00:00:02,000 --> 00:00:03,000/);
  assert.ok(exportSubtitles(edit,'vtt').startsWith('WEBVTT\n'));
 });
+
+test('効果音の開始前からの余韻を保持し範囲外を除外する',()=>{
+ const project={audio_name:'radio.wav',sfx:[{id:'ping',time:9.8,volume:.6},{id:'pop',time:1,volume:.6},{id:'drum',time:12,volume:.6}]};
+ const output=exportEdit(project,10,12,[{start:10,end:12,text:'字幕'}],.12,'vertical');
+ assert.deepEqual(output.sfx,[project.sfx[0]]);
+ assert.throws(()=>exportEdit({...project,sfx:[{id:'ping',time:10,volume:2}]},10,12,[{start:10,end:12,text:'字幕'}],.12,'vertical'));
+});

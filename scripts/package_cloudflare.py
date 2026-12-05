@@ -10,4 +10,6 @@ with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         if path.is_file():archive.write(path, 'fonts/'+path.name)
     for path in sorted((root / 'web/bgm').glob('*')):
         if path.is_file():archive.write(path, 'bgm/'+path.name)
+    for path in sorted((root / 'web/sfx').glob('*')):
+        if path.is_file():archive.write(path,'sfx/'+path.name)
 print(output)

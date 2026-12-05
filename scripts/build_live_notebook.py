@@ -16,7 +16,7 @@ page=page.replace('<main>','<main>'+controls)
 page=page.replace('<input id="audioFile"','<input hidden id="audioFile"')
 page=page.replace('試聴用の元音声（サーバーへ送信しません）','試聴音声はColabから取得します（音声の再選択は不要）')
 page=page.replace('<button id="download">','<button id="liveRender" data-live>この内容で動画を作る</button><div id="liveResult"></div><p>BGMはColab起動時に選択したものを使えます。</p><button id="download">')
-modules=['candidates','speakers','edit_input','captions','bgm','speaker_icons','radio_layout','pop_layout','render_clip','pipeline','html_bridge']
+modules=['candidates','speakers','edit_input','captions','sfx','bgm','speaker_icons','radio_layout','pop_layout','render_clip','pipeline','html_bridge']
 source=[]
 for module in modules:
  text=(root/'scripts'/f'{module}.py').read_text()

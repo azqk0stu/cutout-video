@@ -4,14 +4,21 @@ export function validateProject(p) {
   for (const s of p.segments) if (!Number.isFinite(s.start) || !Number.isFinite(s.end) || s.start < 0 || s.end <= s.start || typeof s.text !== 'string') throw Error('字幕の時刻・内容が不正です');
   for (const c of p.candidates) if (!Number.isFinite(c.start) || !Number.isFinite(c.end) || c.start < 0 || c.end <= c.start) throw Error('候補の時刻が不正です');
   if(p.markers!==undefined&&(!Array.isArray(p.markers)||p.markers.some(m=>!Number.isFinite(m.time)||m.time<0||typeof m.label!=='string')))throw Error('編集メモの形式が不正です');
+  validateSfx(p.sfx||[]);
   return p;
+}
+export function validateSfx(events){
+ const lengths={ping:.8,pop:.35,drum:.65};
+ if(!Array.isArray(events)||events.length>500||events.some(e=>!Object.hasOwn(lengths,e.id)||!Number.isFinite(e.time)||e.time<0||!Number.isFinite(e.volume)||e.volume<0||e.volume>1))throw Error('効果音の時刻・種類・音量を確認してください（500件まで）');
+ return events;
 }
 export function exportEdit(project, start, end, segments, bgmVolume, format) {
   if (!['vertical','square','landscape'].includes(format)) throw Error('動画サイズが不正です');
   if (!Number.isFinite(bgmVolume) || bgmVolume < 0 || bgmVolume > 1) throw Error('BGM音量は0〜1にしてください');
   if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) throw Error('終了時刻は開始時刻より後にしてください');
   if (!segments.some(s => s.end > start && s.start < end)) throw Error('字幕のある範囲を選んでください');
-  return {version:1, audio_name:project.audio_name, start,end,segments:segments.filter(s=>s.end>start&&s.start<end),bgm_volume:bgmVolume,format};
+  const effects=validateSfx(project.sfx||[]).filter(e=>e.time<end&&e.time+({ping:.8,pop:.35,drum:.65}[e.id])>start);
+  return {sfx:effects,version:1, audio_name:project.audio_name, start,end,segments:segments.filter(s=>s.end>start&&s.start<end),bgm_volume:bgmVolume,format};
 }
 
 export function exportSubtitles(edit, kind='srt') {
