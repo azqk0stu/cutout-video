@@ -1,5 +1,8 @@
 # Campus Voice
 
+**アプリ一式を使う方へ：** [配布用ZIPをダウンロード](https://github.com/azqk0stu/cutout-video/releases/latest/download/campus-voice-app.zip) → 展開 → 「はじめに.txt」を開いてください。[配布ページ](https://github.com/azqk0stu/cutout-video/releases)からも取得できます。元音声・実際の解析結果・作業JSONは含みません。
+
+
 個人用ラジオ切り抜きツール。**Colabで解析 → PCのHTMLで編集 → 編集JSONをColabへ戻して動画生成**する形式です。2026-11-26、要約・選出理由を追加した時点の操作形式に戻しました。
 
 [この版をColabで開く](https://colab.research.google.com/github/azqk0stu/cutout-video/blob/main/notebooks/campus_voice.ipynb)
@@ -190,3 +193,16 @@ HTMLの書き出し設定にある「効果音をタイミングに合わせて�
 Colabで話者推定すると、短い発話、長い字幕内の話者交代の可能性、同じ話者の他発話との不一致、別話者との類似、比較材料不足を判定し、HTMLの字幕欄に「話者・要確認」と理由を表示します。これは声の特徴による経験的な確認目安で、正解率や確率ではありません。サインがなくても試聴してください。
 
 「この字幕の前後を試聴」して名前を修正し、「話者を確認済みにする」を押します。「話者の要確認だけ表示」で絞り込め、確認状態は作業JSONへ保存されます。話者名を個別に変更すると再確認に戻ります。古いJSONや人数1人の指定で音声判別を省略した場合も、判定材料が不足していることを表示します。確認サインや理由は完成動画の字幕には入りません。
+
+## アプリ一式の配布
+
+配布用ZIPには単体編集HTML、5ステップColabノートブック、初めて使う方向けの説明、版名、フォント原本と利用条件、ファイルのSHA256一覧を含めます。PythonやNodeをPCへインストールする必要はありません。解析と動画生成にはGoogle Colabとネット接続を使います。編集ソフトのインストーラー形式ではありません。
+
+配布物の再生成（開発用）:
+
+```sh
+python scripts/prepare_notebook.py
+python scripts/package_app.py --version v0.1.0
+```
+
+GitHub Releasesの同名アセットを共有してください。既存の配布版は上書きせず、新しい版を公開します。ZIPは明示したアプリ資産だけを収集し、作業フォルダ内の音声・解析JSON・認証ファイルを収集しません。
