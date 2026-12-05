@@ -54,4 +54,4 @@ https://github.com/azqk0stu/cutout-video/releases
 開発コード・更新版
 ------------------
 https://github.com/azqk0stu/cutout-video
-「Source code」のZIPは開発用です。通常はcampus-voice-app.zipを使ってください。
+「Source code」のZIPは開発用です。通常は配布ページ本文の「アプリ一式ZIP」リンクを使ってください。

@@ -1,6 +1,6 @@
 # Campus Voice
 
-**アプリ一式を使う方へ：** [配布用ZIPをダウンロード](https://github.com/azqk0stu/cutout-video/releases/latest/download/campus-voice-app.zip) → 展開 → 「はじめに.txt」を開いてください。[配布ページ](https://github.com/azqk0stu/cutout-video/releases)からも取得できます。元音声・実際の解析結果・作業JSONは含みません。
+**アプリ一式を使う方へ：** [配布用ZIPをダウンロード](https://github.com/azqk0stu/cutout-video/raw/refs/heads/main/downloads/campus-voice-app.zip) → 展開 → 「はじめに.txt」を開いてください。[配布ページ](https://github.com/azqk0stu/cutout-video/releases)からも取得できます。元音声・実際の解析結果・作業JSONは含みません。
 
 
 個人用ラジオ切り抜きツール。**Colabで解析 → PCのHTMLで編集 → 編集JSONをColabへ戻して動画生成**する形式です。2026-11-26、要約・選出理由を追加した時点の操作形式に戻しました。
@@ -205,4 +205,4 @@ python scripts/prepare_notebook.py
 python scripts/package_app.py --version v0.1.0
 ```
 
-GitHub Releasesの同名アセットを共有してください。既存の配布版は上書きせず、新しい版を公開します。ZIPは明示したアプリ資産だけを収集し、作業フォルダ内の音声・解析JSON・認証ファイルを収集しません。
+GitHub Releasesの本文にある「アプリ一式ZIP」リンクを共有してください。リリース添付用サーバーが認証エラーになるため、配布ZIPはdownloads/campus-voice-app.zipへ保存しています。リリース本文はその版のコミットを指す固定リンクにし、READMEは最新版を指します。ZIPは明示したアプリ資産だけを収集し、作業フォルダ内の音声・解析JSON・認証ファイルを収集しません。
