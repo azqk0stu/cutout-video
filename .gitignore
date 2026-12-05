@@ -8,3 +8,8 @@ analysis.json
 clip-edit.json
 campus-voice-session.json
 transcript-checkpoint.json
+
+# Only the original bundled preset previews are public assets.
+!web/bgm/pop.mp3
+!web/bgm/cafe.mp3
+!web/bgm/ambient.mp3
