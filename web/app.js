@@ -1,4 +1,4 @@
-import {validateProject,exportEdit} from './model.js';
+import {validateProject,exportEdit,exportSubtitles} from './model.js';
 const $=id=>document.getElementById(id);
 let project,url,stopAt,dirty=false;
 function status(message){$('status').textContent=message}
@@ -175,3 +175,10 @@ for(const side of ['A','B']){
   $('icon'+side).onchange=async event=>{const file=event.target.files[0];await setSpeakerIcon(file,side);event.target.value=''};
   $('removeIcon'+side).onclick=()=>{const name=$('speaker'+side).value;if(project&&name){delete project.speaker_icons[name];changed();renderVideoPreview();status(name+'の画像を削除しました。')}};
 }
+
+$('exportSubtitles').onclick=()=>{try{
+ const kind=$('subtitleFormat').value;const edit=selection();const text=exportSubtitles(edit,kind);
+ const address=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+ const link=document.createElement('a');link.href=address;link.download='clip-subtitles.'+kind;link.click();setTimeout(()=>URL.revokeObjectURL(address),1000);
+ status('字幕を書き出しました。移行先の音声・動画は、この切り抜き開始位置を0秒にそろえてください。');
+}catch(error){status(error.message)}};

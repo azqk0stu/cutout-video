@@ -10,7 +10,7 @@ css = (root / 'web/style.css').read_text()
 font_data=base64.b64encode((root / 'web/fonts/CP_Revenge.ttf').read_bytes()).decode('ascii')
 css=css.replace('url("fonts/CP_Revenge.ttf")','url("data:font/ttf;base64,'+font_data+'")')
 model = (root / 'web/model.js').read_text().replace('export function', 'function')
-app = (root / 'web/app.js').read_text().replace("import {validateProject,exportEdit} from './model.js';", '')
+app = (root / 'web/app.js').read_text().replace("import {validateProject,exportEdit,exportSubtitles} from './model.js';", '')
 html = html.replace('<link rel="stylesheet" href="style.css">', '<style>'+css+'</style>')
 html = html.replace('<script type="module" src="app.js"></script>', '<script type="module">'+model+'\n'+app+'</script>')
 cell = {'cell_type':'code','metadata':{'tags':['portable-editor']},'execution_count':None,'outputs':[], 'source': ('# Cloudflare公開前でも使える、単体の編集画面です。\nfrom pathlib import Path\nfrom google.colab import files\nPath("campus-voice-editor.html").write_text('+repr(html)+', encoding="utf-8")\nfiles.download("campus-voice-editor.html")\n').splitlines(True)}

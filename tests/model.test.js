@@ -9,3 +9,13 @@ test('空の解析結果・不正なBGM音量・未対応サイズを拒否',()=
  assert.throws(()=>exportEdit(p,0,10,p.segments,2,'vertical'));
  assert.throws(()=>exportEdit(p,0,10,p.segments,.12,'unknown'));
 });
+
+test('他ソフト用字幕は選択開始を0秒にそろえ同時発話を残す', async()=>{
+ const {exportSubtitles}=await import('../web/model.js');
+ const edit={start:100,end:103,segments:[{start:99,end:102,text:'こんにちは',speaker:'A'},{start:101,end:104,text:'はい',speaker:'B'}]};
+ const text=exportSubtitles(edit);
+ assert.match(text,/00:00:00,000 --> 00:00:01,000/);
+ assert.match(text,/00:00:01,000 --> 00:00:02,000\nA: こんにちは\nB: はい/);
+ assert.match(text,/00:00:02,000 --> 00:00:03,000/);
+ assert.ok(exportSubtitles(edit,'vtt').startsWith('WEBVTT\n'));
+});

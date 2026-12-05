@@ -12,3 +12,21 @@ export function exportEdit(project, start, end, segments, bgmVolume, format) {
   if (!segments.some(s => s.end > start && s.start < end)) throw Error('字幕のある範囲を選んでください');
   return {version:1, audio_name:project.audio_name, start,end,segments:segments.filter(s=>s.end>start&&s.start<end),bgm_volume:bgmVolume,format};
 }
+
+export function exportSubtitles(edit, kind='srt') {
+  if(!['srt','vtt'].includes(kind))throw Error('字幕形式が不正です');
+  const cues=edit.segments.map(s=>({start:Math.max(0,Math.round((Math.max(s.start,edit.start)-edit.start)*1000)),end:Math.round((Math.min(s.end,edit.end)-edit.start)*1000),text:(s.speaker?`${s.speaker}: `:'')+s.text.trim()})).filter(s=>s.end>s.start&&s.text.trim()).sort((a,b)=>a.start-b.start||a.end-b.end);
+  // Split overlapping turns into shared cues so editors do not hide one speaker.
+  const boundaries=[...new Set(cues.flatMap(s=>[s.start,s.end]))].sort((a,b)=>a-b);
+  const blocks=[];
+  for(let i=0;i<boundaries.length-1;i++){
+    const start=boundaries[i],end=boundaries[i+1];
+    const text=cues.filter(s=>s.start<end&&s.end>start).map(s=>s.text).join('\n');
+    if(!text)continue;
+    const last=blocks.at(-1);
+    if(last&&last.end===start&&last.text===text)last.end=end;
+    else blocks.push({start,end,text});
+  }
+  function stamp(ms){const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}${kind==='srt'?',':'.'}${String(ms%1000).padStart(3,'0')}`}
+  return (kind==='vtt'?'WEBVTT\n\n':'')+blocks.map((s,i)=>`${i+1}\n${stamp(s.start)} --> ${stamp(s.end)}\n${s.text.replace(/\r/g,'').replace(/\n\s*\n/g,'\n')}\n`).join('\n');
+}
