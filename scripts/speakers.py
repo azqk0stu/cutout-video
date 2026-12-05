@@ -15,6 +15,42 @@ def labels_to_segments(segments, labels):
     return result
 
 
+def annotate_speaker_review(segments, labels, embeddings=None):
+    """Heuristic review cues, never calibrated confidence or correctness rates."""
+    result=labels_to_segments(segments,labels)
+    if embeddings is None:
+        for segment in result:
+            segment['speaker_review']={'needs_review':True,'reasons':['人数指定のみで音声の判別を行っていません'],'method':'not-scored'}
+            segment['speaker_confirmed']=False
+        return result
+    import numpy as np
+    vectors=np.asarray(embeddings,dtype=float)
+    if vectors.ndim!=2 or not np.isfinite(vectors).all():raise ValueError('話者特徴量が不正です')
+    if len(vectors)!=len(segments):raise ValueError('話者特徴量と字幕の件数が一致しません')
+    norms=np.linalg.norm(vectors,axis=1,keepdims=True)
+    vectors=vectors/np.maximum(norms,1e-12)
+    labels=np.asarray(labels);unique=list(dict.fromkeys(labels.tolist()))
+    centers={label:vectors[labels==label].mean(axis=0) for label in unique}
+    def similarity(vector,center):
+        norm=float(np.linalg.norm(center))
+        return float(np.dot(vector,center)/norm) if norm>1e-12 else 0.
+    for i,segment in enumerate(result):
+        reasons=[];label=labels[i];members=np.flatnonzero(labels==label)
+        peers=members[members!=i]
+        own=similarity(vectors[i],vectors[peers].mean(axis=0)) if len(peers) else 0.
+        others=[similarity(vectors[i],centers[other]) for other in unique if other!=label]
+        margin=own-max(others) if others else None
+        if segment['end']-segment['start']<1.2:reasons.append('発話が短く、声の特徴が不足')
+        if segment['end']-segment['start']>8:reasons.append('長い字幕内で話者が交代している可能性')
+        if len(peers)==0:reasons.append('同じ話者とされた他の発話がなく比較できません')
+        elif own<.65:reasons.append('同じ話者の他の発話と声の特徴が離れています')
+        if not others:reasons.append('比較する別話者がいないため判別の確認が必要')
+        elif margin<.12:reasons.append('別の話者の声の特徴に近く、判別が曖昧')
+        segment['speaker_review']={'needs_review':bool(reasons),'reasons':reasons,'method':'leave-one-out-cosine-v1','similarity':round(own,4),'margin':round(margin,4) if margin is not None else None}
+        segment['speaker_confirmed']=False
+    return result
+
+
 def cluster_speakers(embeddings, num_speakers=0):
     """0 means unknown: estimate clusters with a cosine-distance threshold.
 
@@ -53,7 +89,7 @@ def diarize_segments(audio_path, segments, num_speakers=0):
     if len(segments) < num_speakers:
         raise ValueError('字幕数より話者数が多いため、話者数を減らしてください')
     if num_speakers == 1:
-        return labels_to_segments(segments, [0]*len(segments))
+        return annotate_speaker_review(segments, [0]*len(segments))
     model_id = 'microsoft/wavlm-base-plus-sv'
     extractor = AutoFeatureExtractor.from_pretrained(model_id)
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -87,4 +123,4 @@ def diarize_segments(audio_path, segments, num_speakers=0):
     del speaker_model
     if device == 'cuda':
         torch.cuda.empty_cache()
-    return labels_to_segments(segments, labels)
+    return annotate_speaker_review(segments, labels, embeddings)

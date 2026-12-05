@@ -9,7 +9,10 @@ function changed(){renderTimeline();dirty=true;$('saveState').textContent='未�
 function range(start,end){$('start').value=start;$('end').value=end;renderSegments();updateDuration()}
 function renderSegments(){
   const root=$('segments');root.replaceChildren();
+  const inRange=project.segments.filter(s=>!s.event&&s.end>+$('start').value&&s.start<+$('end').value);
+  $('speakerReviewCount').textContent=`この範囲の話者：要確認 ${inRange.filter(needsSpeakerReview).length}件 ／ 試聴確認済み ${inRange.filter(s=>s.speaker_confirmed).length}件。サインがなくても正解を保証しません。`;
   for(const s of project.segments){
+    if($('onlySpeakerReview').checked&&!needsSpeakerReview(s))continue;
     if(s.end<=+$('start').value||s.start>=+$('end').value)continue;
     const box=document.createElement('div');box.className='segment';
     const clipStart=+$('start').value,clipEnd=+$('end').value;
@@ -18,9 +21,17 @@ function renderSegments(){
     time.textContent=`元音声の字幕区間：${s.start.toFixed(1)}–${s.end.toFixed(1)}秒 ／ 動画内の表示：${(visibleStart-clipStart).toFixed(1)}–${(visibleEnd-clipStart).toFixed(1)}秒`;
     if(visibleStart!==s.start||visibleEnd!==s.end)time.textContent+='（切り抜き境界で字幕を切り詰めます）';
     const speaker=document.createElement('input');speaker.placeholder='話者名（任意）';speaker.setAttribute('aria-label','話者名');speaker.value=s.speaker||'';
-    speaker.oninput=()=>{s.speaker=speaker.value;changed()};speaker.onchange=()=>{renderLayoutSpeakers();renderVideoPreview()};
+    speaker.oninput=()=>{s.speaker=speaker.value;s.speaker_confirmed=false;s.speaker_review_requested=true;changed()};speaker.onchange=()=>{renderLayoutSpeakers();renderVideoPreview();renderSegments()};
     const text=document.createElement('textarea');text.setAttribute('aria-label',`${s.start.toFixed(1)}秒の字幕`);text.value=s.text;
     text.oninput=()=>{s.text=text.value;changed();renderVideoPreview()};box.append(time,speaker,text);
+    if(!s.event){
+      const review=document.createElement('div');review.className='speaker-review';
+      const badge=document.createElement('strong');badge.className=needsSpeakerReview(s)?'review-badge needs-review':'review-badge';badge.textContent=s.speaker_confirmed?'話者・確認済み':needsSpeakerReview(s)?'話者・要確認':'話者・自動判定（未確認）';
+      const reason=document.createElement('p');reason.textContent=s.speaker_confirmed?'試聴して確認済みにしました。':s.speaker_review?.reasons?.length?s.speaker_review.reasons.join(' ／ '):!s.speaker_review?'判定の詳しい情報がないため、試聴して確認してください。':'声の特徴に大きな曖昧さは見つかりませんでした。正解率を示すものではありません。';
+      const preview=document.createElement('button');preview.type='button';preview.className='secondary';preview.textContent='この字幕の前後を試聴';preview.onclick=async()=>{const audio=$('audio');if(!audio.src||!Number.isFinite(audio.duration)){status('元音声を選択してください');return}stopAt=Math.min(audio.duration,s.end+1);audio.currentTime=Math.max(0,s.start-1);try{await audio.play()}catch(error){status(error.message)}};
+      const confirm=document.createElement('button');confirm.type='button';confirm.className='secondary';confirm.textContent=s.speaker_confirmed?'話者を再確認に戻す':'話者を確認済みにする';confirm.onclick=()=>{if(!s.speaker?.trim()){status('話者名を入力してから確認してください');return}s.speaker_confirmed=!s.speaker_confirmed;s.speaker_review_requested=!s.speaker_confirmed;changed();renderSegments()};
+      review.append(badge,reason,preview,confirm);box.prepend(review);
+    }
     if(s.event==='laughter'){
       speaker.hidden=true;
       const notice=document.createElement('p');notice.textContent=s.needs_review?'笑い声の検出候補・要確認（話者は未判定）':'笑い声・確認済み';notice.className='laughter-notice';box.prepend(notice);
@@ -343,3 +354,6 @@ function tickSfx(){
 $('audio').addEventListener('play',()=>{cancelAnimationFrame(sfxFrame);playedSfx=new WeakSet();lastSfxTime=$('audio').currentTime-.001;sfxFrame=requestAnimationFrame(tickSfx)});
 for(const event of ['pause','seeking','emptied'])$('audio').addEventListener(event,()=>{stopSfx();playedSfx=new WeakSet();lastSfxTime=$('audio').currentTime});
 $('livePreview').onchange=renderVideoPreview;
+
+function needsSpeakerReview(segment){return !segment.event&&!segment.speaker_confirmed&&(!segment.speaker?.trim()||!segment.speaker_review||segment.speaker_review_requested||segment.speaker_review.needs_review)}
+$('onlySpeakerReview').onchange=renderSegments;

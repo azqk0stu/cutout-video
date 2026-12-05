@@ -264,4 +264,26 @@ class BrowserTest(unittest.TestCase):
             self.assertEqual(page.locator('.point-sfx').count(),0)
             page.on('dialog',lambda dialog:dialog.accept());browser.close()
 
+    def test_speaker_review_filter_confirm_save_and_recheck(self):
+        with sync_playwright() as p, tempfile.TemporaryDirectory() as directory:
+            browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+            page=browser.new_page(accept_downloads=True)
+            page.goto('http://127.0.0.1:5189/')
+            project={'version':1,'audio_name':'radio.wav','segments':[{'start':0,'end':2,'text':'曖昧な発話','speaker':'A','speaker_review':{'needs_review':True,'reasons':['発話が短い']}},{'start':2,'end':4,'text':'別の発話','speaker':'B','speaker_review':{'needs_review':False,'reasons':[]}}],'candidates':[{'start':0,'end':4,'title':'候補'}]}
+            page.locator('#project').set_input_files({'name':'analysis.json','mimeType':'application/json','buffer':json.dumps(project).encode()})
+            self.assertEqual(page.locator('.needs-review').count(),1)
+            page.locator('#onlySpeakerReview').check()
+            self.assertEqual(page.locator('.segment').count(),1)
+            page.get_by_role('button',name='話者を確認済みにする',exact=True).click()
+            self.assertEqual(page.locator('.segment').count(),0)
+            page.locator('#onlySpeakerReview').uncheck()
+            with page.expect_download() as event:page.locator('#saveSession').click()
+            target=Path(directory)/'session.json';event.value.save_as(target)
+            self.assertTrue(json.loads(target.read_text())['project']['segments'][0]['speaker_confirmed'])
+            page.reload();page.locator('#project').set_input_files(target)
+            self.assertEqual(page.locator('.needs-review').count(),0)
+            page.get_by_role('button',name='話者を再確認に戻す').click()
+            self.assertEqual(page.locator('.needs-review').count(),1)
+            page.on('dialog',lambda dialog:dialog.accept());browser.close()
+
 if __name__=='__main__': unittest.main()
