@@ -1,3 +1,5 @@
+配布保留: Defender検出報告を調査中です。現在は以下の旧利用手順を実行せず、docs/DEFENDER_REPORT.mdを確認してください。
+
 Campus Voice はじめに
 ====================
 

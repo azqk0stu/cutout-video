@@ -1,11 +1,11 @@
 # Campus Voice
 
-**アプリ一式を使う方へ：** [配布用ZIPをダウンロード](https://github.com/azqk0stu/cutout-video/raw/refs/heads/main/downloads/campus-voice-app.zip) → 展開 → 「はじめに.txt」を開いてください。[配布ページ](https://github.com/azqk0stu/cutout-video/releases)からも取得できます。元音声・実際の解析結果・作業JSONは含みません。
+**配布保留：** v0.2.1の編集HTMLについて、Microsoft Defenderが `Trojan:Script/Ulthar.A!ml` を検出したとの報告があります。安全性・誤検知の判定は未完了です。ZIPやColabからの同じHTMLの取得・利用を控え、検出されたファイルの復元・許可や保護の無効化をしないでください。[調査状況](docs/DEFENDER_REPORT.md)を参照してください。
 
 
 個人用ラジオ切り抜きツール。**Colabで解析 → PCのHTMLで編集 → 編集JSONをColabへ戻して動画生成**する形式です。2026-11-26、要約・選出理由を追加した時点の操作形式に戻しました。
 
-[この版をColabで開く](https://colab.research.google.com/github/azqk0stu/cutout-video/blob/main/notebooks/campus_voice.ipynb)
+配布確認が済むまで、ColabからのHTMLダウンロードを含む利用案内を保留しています。
 
 ## 今使う手順：Colabは5ステップ
 
@@ -205,7 +205,7 @@ python scripts/prepare_notebook.py
 python scripts/package_app.py --version v0.2.1
 ```
 
-GitHub Releasesの本文にある「アプリ一式ZIP」リンクを共有してください。リリース添付用サーバーが認証エラーになるため、配布ZIPはdownloads/campus-voice-app.zipへ保存しています。リリース本文はその版のコミットを指す固定リンクにし、READMEは最新版を指します。ZIPは明示したアプリ資産だけを収集し、作業フォルダ内の音声・解析JSON・認証ファイルを収集しません。
+現在は配布保留中です。再配布の前にdocs/DEFENDER_REPORT.mdの状態を確認してください。リリース添付用サーバーが認証エラーになるため、配布ZIPはdownloads/campus-voice-app.zipへ保存しています。リリース本文はその版のコミットを指す固定リンクにし、READMEは最新版を指します。ZIPは明示したアプリ資産だけを収集し、作業フォルダ内の音声・解析JSON・認証ファイルを収集しません。
 
 ## 動画の配置を編集する
 
